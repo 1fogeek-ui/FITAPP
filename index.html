@@ -214,6 +214,9 @@
   .phero-t { min-width: 0; display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
   .phero-t b { font-size: 1.5rem; letter-spacing: -.02em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .phero-t small { color: var(--muted); margin-bottom: 8px; }
+  .phero-t { flex: 1 1 auto; } .phero-g { margin-left: auto; flex: none; display: flex; gap: 10px; align-items: flex-start; }
+  .hg-i { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 50px; } .hg-i > small { font-size: .62rem; font-weight: 700; letter-spacing: .04em; color: var(--muted); text-transform: uppercase; }
+  .lvbadge.sm { flex: none; width: 46px; height: 46px; } .lvbadge.sm small { font-size: .46rem; } .lvbadge.sm b { font-size: 1.2rem; }
   .avbtn { border: 0; background: transparent; padding: 0; flex: none; border-radius: 50%; }
   .avgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
   .avopt { border: 2px solid transparent; border-radius: 50%; padding: 0; background: transparent; aspect-ratio: 1 / 1; }
@@ -577,6 +580,11 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
   .notebox-p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   .enote { font-size: .8rem; color: var(--accent); margin-top: 2px; }
   .rec { margin-left: auto; flex: none; font-size: .7rem; font-weight: 800; color: #f5c542; background: rgba(245,197,66,.12); border: 1px solid rgba(245,197,66,.4); border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
+  .live-rec { display: flex; align-items: center; gap: 10px; margin: 10px auto 0; max-width: 340px; padding: 10px 14px; border-radius: 16px; background: rgba(245,197,66,.12); border: 1px solid rgba(245,197,66,.55); color: #f5c542; text-align: left; animation: recPop .5s cubic-bezier(.2,.9,.3,1.3) both; }
+  .live-rec[hidden] { display: none; } .live-rec .st { font-size: 1.7rem; line-height: 1; flex: none; color: #f5c542; font-family: system-ui, sans-serif; font-variant-emoji: text; text-shadow: 0 0 12px rgba(245,197,66,.7); }
+  .live-rec b { display: block; font-size: .78rem; letter-spacing: .06em; } .live-rec span { color: var(--text); font-size: .86rem; }
+  @keyframes recPop { 0% { transform: scale(.85); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .live-rec { animation: none; } }
   .rec-banner { display: grid; gap: 2px; margin: 12px 0 0; padding: 12px 14px; border-radius: 16px; background: rgba(245,197,66,.1); border: 1px solid rgba(245,197,66,.4); color: #f5c542; }
   .rec-banner span { color: var(--text); font-size: .88rem; }
   .goal-row { display: flex; align-items: center; gap: 16px; }
@@ -666,6 +674,7 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
             <span id="hint">Lancez votre séance</span>
           </div>
         </div>
+        <div id="liveRec" class="live-rec" hidden aria-live="polite"></div>
         <p id="notice" aria-live="polite">À votre rythme. Une série à la fois.</p>
         <button id="start" class="start" type="button">Démarrer ma séance</button>
         <div class="actions">
@@ -955,9 +964,9 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
   const plural = (n, w) => `${n} ${w}${n > 1 ? "s" : ""}`;
 
   let toastTimer = null;
-  function toast(msg) {
+  function toast(msg, ms) {
     const t = $("toast"); t.textContent = msg; t.hidden = false;
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 2800);
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms || 2800);
   }
 
   /* ---------- Stockage ---------- */
@@ -1944,6 +1953,7 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
     const presence = active ? now - S.sessionStart + (S.bonus || 0) : 0;
     el.exTotal.textContent = fmt(ex); el.restTotal.textContent = fmt(rest); el.total.textContent = fmt(presence);
     el.sets.textContent = plural(S.sets, "série");
+    renderLiveRecords();
 
     const restLeft = REST_TARGET * 1000 - cur;
     if (S.mode === "rest") el.time.textContent = restLeft > 0 ? fmt(Math.ceil(restLeft / 1000) * 1000) : "+" + fmt(-restLeft);
@@ -2067,7 +2077,16 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
     return h("section", { class: "phero" },
       h("button", { class: "avbtn", type: "button", "aria-label": "Changer l’avatar de " + pr.name, onclick: () => openAvatarPicker(pr) }, avatarEl(pr, "xl")),
       h("div", { class: "phero-t" }, h("b", { text: pr.name }), h("small", { text: plural(pr.history.length, "séance") + " · " + plural(pr.custom.length, "exercice créé") }),
-        h("button", { class: "btn mini", type: "button", onclick: () => openAvatarPicker(pr) }, "Changer d’avatar")));
+        h("button", { class: "btn mini", type: "button", onclick: () => openAvatarPicker(pr) }, "Changer d’avatar")),
+      heroGame(pr));
+  }
+  // niveau et badge actuel, à droite de la photo
+  function heroGame(pr) {
+    let st = null; try { st = gameStats(pr); } catch (e) { st = null; } if (!st) return h("div");
+    const lv = h("div", { class: "hg-i" }, h("div", { class: "lvbadge sm", "aria-label": "Niveau " + st.level }, h("small", { text: "NIV." }), h("b", { text: String(st.level) })), h("small", { text: "Niveau" }));
+    const earned = BADGES.filter((b) => pr.history.length >= b.at), top = earned[earned.length - 1] || null;
+    const bd = top ? h("div", { class: "hg-i" }, medalEl(top, false, 46), h("small", { text: top.name })) : null;
+    return h("div", { class: "phero-g" }, lv, bd);
   }
   function openAvatarPicker(pr) {
     const grid = h("div", { class: "avgrid" });
@@ -2095,8 +2114,6 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
     const p = prof(); if (!p) return;
     root.append(h("h2", { class: "vt", text: "Profil" }));
     root.append(profileHero());
-    root.append(accountCard());
-    root.append(pushCard());
     root.append(achievementsCard(p));
     root.append(bodyCard(p));
     celebFlush();
@@ -2124,7 +2141,8 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
     nn.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
     sec.append(h("div", { class: "row", style: "margin-top:12px" }, h("div", { class: "grow" }, nn), h("button", { class: "btn primary", type: "button", onclick: go }, "Créer")));
     root.append(sec);
-
+    root.append(pushCard());
+    root.append(accountCard());
   }
 
   /* =====================================================================
@@ -2408,6 +2426,43 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
       if (before && betterThan(cur, before)) out.add(it.id);
     });
     return out;
+  }
+
+  // records battus PENDANT la séance en cours (même règle que recordIds : meilleur poids, ou répétitions sans charge ; jamais à la toute première fois)
+  const _pb = {};
+  function prevBestFor(id, hist) {
+    const k = id + "|" + hist.length; if (k in _pb) return _pb[k];
+    let before = null;
+    hist.forEach((hs) => { const pi = (hs.items || []).find((x) => x.id === id && x.log && x.log.length); if (pi) { const b2 = bestOf(pi.log); if (!before || betterThan(b2, before)) before = b2; } });
+    return (_pb[k] = before);
+  }
+  function liveRecords() {
+    const out = []; if (!S || !S.log || !S.log.length) return out;
+    const hist = (prof() || {}).history || [], seen = {};
+    S.log.forEach((x) => { if (x.id) seen[x.id] = 1; });
+    Object.keys(seen).forEach((id) => {
+      const before = prevBestFor(id, hist); if (!before) return;
+      const cur = bestOf(S.log.filter((x) => x.id === id)); if (!betterThan(cur, before)) return;
+      const ex = exInfo(id); out.push({ id, name: ex ? ex.name : "Exercice", cur });
+    });
+    return out;
+  }
+  function renderLiveRecords() {
+    const box = $("liveRec"); if (!box) return;
+    let recs = []; try { recs = sessionActive() ? liveRecords() : []; } catch (e) { recs = []; }
+    const val = (c) => (c.k ? c.v + " kg" : c.v + " rép.");
+    const sig = recs.map((r) => r.id + ":" + r.cur.k + ":" + r.cur.v).join("|");
+    if (box.dataset.sig !== sig) {
+      box.dataset.sig = sig; box.textContent = "";
+      if (recs.length) box.append(h("span", { class: "st", text: "★\uFE0E" }), h("div", null, h("b", { text: recs.length > 1 ? "NOUVEAUX RECORDS" : "NOUVEAU RECORD" }), h("span", { text: recs.map((r) => r.name + " · " + val(r.cur)).join("  |  ") })));
+    }
+    box.hidden = !recs.length;
+    S.recSeen = S.recSeen || {}; let fresh2 = [];
+    recs.forEach((r) => { const key = r.cur.k + ":" + r.cur.v; if (S.recSeen[r.id] === undefined || (S.recSeen[r.id] < r.cur.v)) { fresh2.push(r); S.recSeen[r.id] = r.cur.v; } });
+    if (fresh2.length) {
+      saveS(); toast("★ Nouveau record ! " + fresh2.map((r) => r.name + " · " + val(r.cur)).join(" · "), 4500);
+      try { if (navigator.vibrate) navigator.vibrate([60, 40, 60, 40, 120]); } catch (e) {}
+    }
   }
 
   function compareEl(hist, r) {
@@ -2841,7 +2896,7 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
      L’adresse et la clé « publishable » sont faites pour être visibles dans une page.
      ===================================================================== */
   const SB = { url: "https://mmkrzwmezowkxjxkongu.supabase.co", key: "sb_publishable_XLf204CBXeRKZ2fZucK3zA_dhSAcaOi" };
-  const APP_VERSION = "14 nov. 2026 · 00:04 · 9e4291"; // numéro de version, rempli à la fabrication : permet de vérifier quelle version est réellement affichée
+  const APP_VERSION = "1 déc. 2026 · 20:41 · 2179c7"; // numéro de version, rempli à la fabrication : permet de vérifier quelle version est réellement affichée
   const WHO_KEY = "tempo-who-v1";
   let who = (() => {
     try { const o = JSON.parse(lsGet(WHO_KEY) || "null"); if (o && o.key && o.name) return o; } catch (e) {}
