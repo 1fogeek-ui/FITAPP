@@ -2286,6 +2286,7 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
       root.append(h("div", { class: "card" }, h("p", { class: "muted", style: "margin:0", text: "Aucune séance enregistrée pour l’instant. Terminez une séance : elle apparaîtra ici avec ses séries, poids et répétitions." })));
       return;
     }
+    const recs = recordsCard(hist); if (recs) root.append(recs);
     progAll(root, hist);
     progEx(root, hist);
     root.append(calendarCard(hist, st)); // tout en bas de la page, replié par défaut
@@ -2566,7 +2567,11 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
   }
 
   // Section « Mes records » : chaque exercice avec son record (poids × répétitions) et le gain depuis la première séance (cardio exclu)
-  function recordsCard(hist, map) {
+  function recordsCard(hist) {
+    const map = new Map();
+    hist.forEach((r) => (r.items || []).forEach((it) => {
+      if (it.id && it.log && it.log.length) { const m = map.get(it.id) || { id: it.id }; m.name = it.name; m.cat = it.cat || m.cat; map.set(it.id, m); }
+    }));
     const kg = (v) => fmtNum(Math.round(v * 10) / 10) + " kg";
     const rows = [...map.values()].filter((m) => !isCardioCat(m.cat)).sort((a, b) => a.name.localeCompare(b.name, "fr")).map((m) => {
       const ser = exSeries(hist, m.id), sets = ser.flatMap((x) => x.log);
@@ -2585,7 +2590,10 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
         gains.length ? h("span", { class: "rec-up", text: "Depuis le " + dateStr(ser[i0].date) + " : " + gains.join(" · ") }) : null);
     });
     if (!rows.length) return null;
-    return h("section", { class: "card" }, h("h3", { text: "Mes records" }), h("div", { class: "hb2" }, rows));
+    // replié par défaut ; il reste ouvert quand la page se redessine
+    const d = h("details", { class: "hist" }, h("summary", null, h("b", { text: "Mes records" }), h("span", { class: "muted small", text: plural(rows.length, "exercice") })), h("div", { class: "hb" }, rows));
+    d.open = !!ui.prog.recsOpen; d.addEventListener("toggle", () => { ui.prog.recsOpen = d.open; });
+    return d;
   }
 
   function progEx(root, hist) {
@@ -2622,7 +2630,6 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
       card.append(h("p", { class: "cap" }, "Record : ", h("b", { text: met.f(Math.max(...vals)) }), ser.length > 1 ? " · Évolution depuis le " + dshort(ser[0].date) + " : " : "", ser.length > 1 ? h("b", { text: sign + met.f(Math.abs(diff)) }) : ""));
     }
     root.append(card);
-    const recs = recordsCard(hist, map); if (recs) root.append(recs);
     const tab = h("section", { class: "card" }, h("h3", { text: "Séances · " + (map.get(st.exId) || {}).name }));
     ser.slice().reverse().forEach((x) => {
       tab.append(h("div", { class: "exb", "data-ts": String(x.date), style: "margin-bottom:10px" }, h("div", { class: "kv" }, h("b", { text: dateStr(x.date) }), h("span", { class: "muted", text: x.maxW > 0 ? "Max " + fmtNum(x.maxW) + " kg" : fmt(x.ms) })), x.log.map((s2, i) => h("div", { class: "setl", text: setLine(s2, i) }))));
