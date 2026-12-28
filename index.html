@@ -307,6 +307,7 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
   .quick button { flex: 1; padding: 7px 0; border-radius: 10px; border: 1px solid var(--line-2); background: var(--surface); color: var(--muted); font-size: .78rem; font-weight: 700; }
   .quick button:active { transform: scale(.96); }
   .sc-prev { margin: 12px 0 0; font-size: .8rem; color: var(--muted); line-height: 1.4; }
+  .rec-up { font-size: .8rem; color: var(--accent); }
   .exb { border-top: 1px solid var(--line); padding-top: 8px; display: grid; gap: 4px; }
   .exb .kv b { color: var(--text); }
   .setl { font-variant-numeric: tabular-nums; color: var(--text); font-size: .85rem; padding-left: 4px; }
@@ -2564,6 +2565,29 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
     });
   }
 
+  // Section « Mes records » : chaque exercice avec son record (poids × répétitions) et le gain depuis la première séance (cardio exclu)
+  function recordsCard(hist, map) {
+    const kg = (v) => fmtNum(Math.round(v * 10) / 10) + " kg";
+    const rows = [...map.values()].filter((m) => !isCardioCat(m.cat)).sort((a, b) => a.name.localeCompare(b.name, "fr")).map((m) => {
+      const ser = exSeries(hist, m.id), sets = ser.flatMap((x) => x.log);
+      const top = sets.reduce((a, y) => ((y.w || 0) > (a.w || 0) || ((y.w || 0) === (a.w || 0) && ((y.r || 0) > (a.r || 0) || (!y.r && (y.ms || 0) > (a.ms || 0)))) ? y : a), sets[0]);
+      const gains = [], wi = ser.findIndex((x) => x.maxW > 0), key = wi >= 0 ? "maxW" : ser.some((x) => x.maxR > 0) ? "maxR" : "ms";
+      const i0 = Math.max(0, wi), later = ser.slice(i0 + 1), best = Math.max(...ser.map((x) => x[key]));
+      const d = best - ser[i0][key];
+      if (later.length && d > 0) gains.push("+" + (key === "maxW" ? kg(d) : key === "maxR" ? d + " rép." : fmtLong(d)));
+      if (key === "maxW") { // répétitions gagnées à poids égal : celui de la première séance
+        const w0 = ser[i0].maxW, repsAt = (list) => Math.max(0, ...list.flatMap((x) => x.log.filter((y) => y.w === w0).map((y) => y.r || 0)));
+        const r0 = repsAt([ser[i0]]), r1 = repsAt(later);
+        if (r0 && r1 > r0) gains.push("+" + (r1 - r0) + " rép. à " + kg(w0));
+      }
+      const rec = key === "maxW" ? kg(top.w) + (top.r > 0 ? " × " + top.r + " rép." : "") : key === "maxR" ? best + " rép." : fmtLong(best);
+      return h("div", { class: "exb" }, h("div", { class: "kv" }, h("span", { text: m.name }), h("b", { text: rec })),
+        gains.length ? h("span", { class: "rec-up", text: "Depuis le " + dateStr(ser[i0].date) + " : " + gains.join(" · ") }) : null);
+    });
+    if (!rows.length) return null;
+    return h("section", { class: "card" }, h("h3", { text: "Mes records" }), h("div", { class: "hb2" }, rows));
+  }
+
   function progEx(root, hist) {
     const st = ui.prog; const map = new Map();
     hist.forEach((r) => (r.items || []).forEach((it) => {
@@ -2587,8 +2611,10 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
     if (cardioEx) cardioBlock(card, ser, map.get(st.exId));
     else if (!vals.some((v) => v > 0)) card.append(h("p", { class: "muted small", text: "Pas de données pour cette mesure sur cet exercice." }));
     else {
+      // au toucher d’un point : le chemin parcouru entre la première séance et ce jour-là
+      const sinceStart = (q) => { const i0 = vals.findIndex((v) => v > 0), d = q.y - vals[i0]; return i0 < 0 || q.x <= ser[i0].date ? "" : " · depuis le début : " + (d > 0 ? "+" : d < 0 ? "−" : "±") + met.f(Math.abs(d)); };
       card.append(h("div", { class: "chart" }, lineChart(ser.map((x) => { const best = x.log.reduce((m, y) => (key === "maxR" ? (y.r || 0) > (m.r || 0) : (y.w || 0) > (m.w || 0)) ? y : m, x.log[0]); return { x: x.date, y: x[key], sets: x.log.length, best }; }), (v) => met.f(v), {
-        detail: (q) => plural(q.sets, "série") + (q.best && (q.best.w > 0 || q.best.r > 0) ? " · meilleure : " + pairText(q.best) : ""),
+        detail: (q) => plural(q.sets, "série") + (q.best && (q.best.w > 0 || q.best.r > 0) ? " · meilleure : " + pairText(q.best) : "") + sinceStart(q),
         open: (q) => { try { const e = document.querySelector('.exb[data-ts="' + q.x + '"]'); if (e) { e.scrollIntoView({ behavior: "smooth", block: "center" }); e.classList.add("flash"); setTimeout(() => e.classList.remove("flash"), 1700); } } catch (err) {} }
       })));
       const first = vals[0], last = vals[vals.length - 1], diff = last - first;
@@ -2596,6 +2622,7 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
       card.append(h("p", { class: "cap" }, "Record : ", h("b", { text: met.f(Math.max(...vals)) }), ser.length > 1 ? " · Évolution depuis le " + dshort(ser[0].date) + " : " : "", ser.length > 1 ? h("b", { text: sign + met.f(Math.abs(diff)) }) : ""));
     }
     root.append(card);
+    const recs = recordsCard(hist, map); if (recs) root.append(recs);
     const tab = h("section", { class: "card" }, h("h3", { text: "Séances · " + (map.get(st.exId) || {}).name }));
     ser.slice().reverse().forEach((x) => {
       tab.append(h("div", { class: "exb", "data-ts": String(x.date), style: "margin-bottom:10px" }, h("div", { class: "kv" }, h("b", { text: dateStr(x.date) }), h("span", { class: "muted", text: x.maxW > 0 ? "Max " + fmtNum(x.maxW) + " kg" : fmt(x.ms) })), x.log.map((s2, i) => h("div", { class: "setl", text: setLine(s2, i) }))));
