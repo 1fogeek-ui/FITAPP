@@ -1528,6 +1528,12 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
     showSummary(rec);
     render();
   }
+  function confirmFinish() {
+    if (!sessionActive()) return;
+    const yes = h("button", { class: "btn primary block", type: "button", onclick: () => { closeSheet(); finishSession(); } }, "Oui, terminer");
+    const no = h("button", { class: "btn block", type: "button", onclick: closeSheet }, "Continuer ma séance");
+    openSheet("Terminer ma séance ?", [h("div", { class: "stack", style: "padding-top:6px" }, h("p", { class: "muted", style: "margin:0", text: "Confirmes-tu la fin de ta séance ?" }), yes, no)]);
+  }
   let onSessionFinished = () => {}; // remplacé par le module de synchronisation (félicitations du coach)
   function showSummary(r) {
     const rows = [
@@ -2018,7 +2024,7 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
   el.exercise.addEventListener("click", () => switchMode("exercise"));
   el.rest.addEventListener("click", () => switchMode("rest"));
   el.pause.addEventListener("click", togglePause);
-  el.finish.addEventListener("click", finishSession);
+  el.finish.addEventListener("click", confirmFinish);
   el.reset.addEventListener("click", resetAll);
   makeSortable(el.strip, { item: ".pw", axis: "x", ignore: ".rm", longPress: 320, idOf: (e) => e.dataset.id,
     onDrop: (ids) => {
