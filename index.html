@@ -612,6 +612,24 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
   @keyframes cheerBounce { 50% { transform: translateY(-12px) scale(1.12); } }
   @keyframes cheerFall { to { transform: translateY(105vh) rotate(540deg); } }
   @media (prefers-reduced-motion: reduce) { .cheer-card, .cheer-ic { animation: none; } .cheer i { display: none; } }
+  .flash { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; gap: 10px; padding: calc(12px + env(safe-area-inset-top, 0px)) 16px calc(14px + env(safe-area-inset-bottom, 0px)); background: radial-gradient(circle at 50% 0%, #24361a, #0b1018 65%); text-align: center; }
+  .fl-bars { display: flex; gap: 4px; } .fl-bars i { flex: 1; height: 4px; border-radius: 3px; background: rgba(255,255,255,.18); } .fl-bars i.on { background: var(--accent); }
+  .fl-x { align-self: flex-end; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line-2); background: var(--surface); color: var(--text); flex: none; }
+  .fl-body { flex: 1; min-height: 0; overflow: auto; display: flex; }
+  .fl-slide { margin: auto; width: 100%; max-width: 460px; }
+  .fl-slide > * { animation: flUp .7s ease both; } .fl-slide > :nth-child(2) { animation-delay: .2s; } .fl-slide > :nth-child(3) { animation-delay: .45s; }
+  .fl-slide h2 { margin: 12px 0 6px; font-size: 1.7rem; color: var(--accent); }
+  .fl-sub, .fl-story { margin: 0 0 16px; line-height: 1.55; color: var(--text); } .fl-story { font-size: 1.08rem; }
+  .fl-big { display: block; font-size: 5.5rem; font-weight: 900; font-style: italic; color: #fff; text-shadow: 0 0 30px rgba(182,255,42,.6); }
+  .fl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .fl-num, .fl-list > div { background: var(--surface); border: 1px solid var(--line-2); border-radius: 18px; padding: 16px 10px; }
+  .fl-num b { display: block; font-size: 1.6rem; color: #fff; } .fl-num span { font-size: .8rem; color: var(--muted); }
+  .fl-list { display: grid; gap: 10px; text-align: left; } .fl-list > div { padding: 13px 16px; } .fl-list b { display: block; margin-bottom: 3px; } .fl-list span { color: var(--muted); font-size: .9rem; }
+  .fl-media { position: relative; } .fl-media img, .fl-media video { display: block; margin: 0 auto; max-width: 100%; max-height: 52vh; max-height: 52dvh; border-radius: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  .fl-snd { position: absolute; left: 50%; transform: translateX(-50%); bottom: 10px; white-space: nowrap; border: 0; border-radius: 999px; padding: 8px 14px; background: rgba(0,0,0,.65); color: #fff; font-weight: 700; }
+  .fl-nav { display: flex; gap: 10px; } .fl-nav .btn:last-child { flex: 1; } .fl-nav .btn:disabled { opacity: .35; }
+  @keyframes flUp { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .fl-slide > * { animation: none; } }
   .gb-t { color: var(--muted); font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; }
   .goalbar b { justify-self: end; }
   .gb-track { grid-column: 1 / -1; height: 6px; border-radius: 4px; background: rgba(255,255,255,.1); overflow: hidden; display: block; }
@@ -2173,6 +2191,7 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
     root.append(h("h2", { class: "vt", text: "Profil" }));
     root.append(profileHero());
     root.append(achievementsCard(p));
+    if (canFlash(p)) root.append(h("button", { class: "btn block", type: "button", style: "margin-bottom:12px", onclick: openFlashback }, "✨ Voir le flashback " + FLASH_YEAR));
     root.append(bodyCard(p));
     celebFlush();
 
@@ -2934,6 +2953,87 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
     return d;
   }
 
+  /* ---------- Flashback de l’année : bilan, histoire à deux et cap sur l’année suivante ---------- */
+  const FLASH_YEAR = 2026;
+  const FLASH_ONLY = "faissal"; // essai privé : seul ce profil voit le flashback ; mettre "" pour l’ouvrir à tous
+  const canFlash = (p) => !!p && (!FLASH_ONLY || String(p.name).trim().toLowerCase() === FLASH_ONLY);
+  // l’histoire : les textes se modifient ici
+  const STORY = [
+    { img: "flashback/mains.jpg", title: "Il était une fois…", text: "Deux mains qui ne voulaient plus se lâcher. Un jour, elles ont décidé d’attraper aussi des haltères. Ensemble." },
+    { video: "flashback/video1.mp4", title: "Les premiers pas", text: "Des machines inconnues, des courbatures, l’envie de remettre à demain. Et pourtant, tu es venue. Encore, et encore." },
+    { video: "flashback/video2.mp4", title: "Et je t’ai vue grandir", text: "Plus forte sur les machines, mais surtout dans ta façon de ne rien lâcher. Si tu savais comme je suis fier de toi." },
+    { img: "flashback/couple.jpg", title: "Notre plus beau record", text: "Ce n’est pas un chiffre. C’est nous deux, côte à côte. En 2027, je veux te pousser quand tu doutes, fêter chaque kilo avec toi, et ne jamais lâcher ta main. Je t’aime. ❤️" }
+  ];
+  function yearStats(p, year) {
+    const all = p.history.slice().sort((a, b) => a.date - b.date), list = all.filter((r) => new Date(r.date).getFullYear() === year);
+    const st = { n: list.length, ms: 0, sets: 0, reps: 0, vol: 0, kcal: 0, weeks: new Set(), month: null, longest: 0, fav: null, progress: [] };
+    const months = new Map(), ex = new Map();
+    list.forEach((r) => {
+      st.ms += r.presence || 0; st.kcal += kcalInfo(p, r).total; st.weeks.add(weekStartOf(r.date)); st.longest = Math.max(st.longest, r.presence || 0);
+      const m = new Date(r.date).getMonth(); months.set(m, (months.get(m) || 0) + 1);
+      (r.items || []).forEach((it) => {
+        const log = it.log || []; if (!log.length) return;
+        st.sets += log.length; log.forEach((x) => { st.reps += x.r || 0; st.vol += (x.w || 0) * (x.r || 0); });
+        if (!it.id) return;
+        const e = ex.get(it.id) || { name: it.name, n: 0, first: 0, best: 0 }, w = Math.max(...log.map((x) => x.w || 0));
+        e.n++; if (w > 0 && !e.first) e.first = w; e.best = Math.max(e.best, w); ex.set(it.id, e);
+      });
+    });
+    const top = [...months.entries()].sort((a, b) => b[1] - a[1])[0];
+    if (top) st.month = { name: new Date(year, top[0], 1).toLocaleDateString("fr-FR", { month: "long" }), n: top[1] };
+    st.fav = [...ex.values()].sort((a, b) => b.n - a.n)[0] || null;
+    st.progress = [...ex.values()].filter((e) => e.first > 0 && e.best > e.first).sort((a, b) => b.best / b.first - a.best / a.first).slice(0, 3);
+    return st;
+  }
+  function openFlashback() {
+    const p = prof(); if (!canFlash(p) || $("flash")) return;
+    const st = yearStats(p, FLASH_YEAR), next = FLASH_YEAR + 1;
+    const num = (value, label) => h("div", { class: "fl-num" }, h("b", { text: value }), h("span", { text: label }));
+    const title = (t, sub) => [h("h2", { text: t }), sub ? h("p", { class: "fl-sub", text: sub }) : null];
+    const slides = [
+      () => [h("span", { class: "fl-big", text: String(FLASH_YEAR) }), title("Notre année", "Un petit retour en arrière, rien que pour toi, " + p.name + ".")],
+      () => st.n ? [title("Tu as été là", "Voici ton année en chiffres."), h("div", { class: "fl-grid" }, num(fmtInt(st.n), st.n > 1 ? "séances" : "séance"), num(durShort(st.ms), "d’entraînement"), num(fmtInt(st.weeks.size), st.weeks.size > 1 ? "semaines actives" : "semaine active"), num(st.month ? st.month.name : "—", st.month ? "ton meilleur mois · " + plural(st.month.n, "séance") : "meilleur mois"))]
+        : title("L’histoire commence", "Pas encore de séance enregistrée en " + FLASH_YEAR + ". La première page de " + next + " est à toi."),
+      st.n ? () => [title("Et quels efforts !"), h("div", { class: "fl-grid" }, num(fmtInt(st.sets), "séries"), num(fmtInt(st.reps), "répétitions"), num(fmtInt(Math.round(st.vol)) + " kg", "soulevés au total"), num("≈ " + fmtInt(Math.round(st.kcal)), "kcal dépensées"))] : null,
+      st.n ? () => [title("Tes plus belles réalisations"), h("div", { class: "fl-list" },
+        st.progress.map((e) => h("div", null, h("b", { text: "🏆 " + e.name }), h("span", { text: fmtNum(e.first) + " kg → " + fmtNum(e.best) + " kg" }))),
+        st.fav ? h("div", null, h("b", { text: "❤️ Ton exercice fétiche" }), h("span", { text: st.fav.name + " · " + plural(st.fav.n, "séance") })) : null,
+        h("div", null, h("b", { text: "⏱️ Ta plus longue séance" }), h("span", { text: durShort(st.longest) })))] : null,
+      ...STORY.map((c) => () => {
+        let media;
+        if (c.video) {
+          const v = h("video", { src: c.video, loop: true, playsinline: true, autoplay: true, preload: "auto" }); v.muted = true;
+          const snd = h("button", { class: "fl-snd", type: "button", onclick: () => { v.muted = !v.muted; snd.textContent = v.muted ? "🔇 Activer le son" : "🔊 Son activé"; v.play().catch(() => {}); } }, "🔇 Activer le son");
+          media = h("div", { class: "fl-media" }, v, snd); setTimeout(() => v.play().catch(() => {}), 50);
+        } else media = h("div", { class: "fl-media" }, h("img", { src: c.img, alt: c.title }));
+        return [media, h("h2", { text: c.title }), h("p", { class: "fl-story", text: c.text })];
+      }),
+      () => [title("Cap sur " + next, "Encore plus belle, encore plus forte."), h("div", { class: "fl-list" },
+        h("div", null, h("b", { text: "🏋️ Les exercices" }), h("span", { text: "Une répétition de plus, un kilo de plus, une technique toujours plus propre." })),
+        h("div", null, h("b", { text: "🧠 Le mental" }), h("span", { text: "Les jours sans envie seront tes plus belles victoires. Tu en es capable." })),
+        h("div", null, h("b", { text: "💪 Le physique" }), h("span", { text: "De l’énergie, de la force et de belles performances, en prenant soin de toi." })))]
+    ].filter(Boolean);
+    let i = 0;
+    const bars = h("div", { class: "fl-bars" }, slides.map(() => h("i"))), body = h("div", { class: "fl-body" });
+    const back = h("button", { class: "btn", type: "button", onclick: () => go(i - 1) }, "‹"), fwd = h("button", { class: "btn primary", type: "button", onclick: () => (i < slides.length - 1 ? go(i + 1) : close()) });
+    const close = () => { box.remove(); document.body.style.overflow = ""; };
+    const box = h("div", { class: "flash", id: "flash", role: "dialog", "aria-modal": "true", "aria-label": "Flashback " + FLASH_YEAR },
+      bars, h("button", { class: "fl-x", type: "button", "aria-label": "Fermer", onclick: close }, "✕"), body, h("div", { class: "fl-nav" }, back, fwd));
+    function go(k) {
+      i = k; body.replaceChildren(h("div", { class: "fl-slide" }, slides[i]())); body.scrollTop = 0;
+      [...bars.children].forEach((b, n) => b.classList.toggle("on", n <= i));
+      back.disabled = i === 0; fwd.textContent = i === slides.length - 1 ? "C’est parti pour " + next + " 💪" : "Continuer ›";
+    }
+    document.body.append(box); document.body.style.overflow = "hidden"; go(0);
+  }
+  // en janvier, le flashback s’ouvre tout seul une fois par profil
+  function maybeFlashback() {
+    const p = prof(), now = new Date(); if (!canFlash(p) || now.getFullYear() !== FLASH_YEAR + 1 || now.getMonth() !== 0) return;
+    const key = "tempo-flash-" + FLASH_YEAR + "-" + p.id;
+    if (lsGet(key) || sessionActive() || !$("overlay").hidden || !p.history.some((r) => new Date(r.date).getFullYear() === FLASH_YEAR)) return;
+    lsSet(key, "1"); openFlashback();
+  }
+
   function progAll(root, hist) {
     const p = prof(); const st = ui.prog;
     const weeksWith = [...new Set(hist.map((r) => weekStartOf(r.date)))].sort((a, b) => b - a); // semaines avec séances, récentes d'abord
@@ -3676,6 +3776,7 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
     if (ui.tab === "prog") renderProg();
     if (ui.tab === "lib") renderLib();
     if (ui.tab === "profile") renderProfile();
+    maybeFlashback();
   }
 
 
