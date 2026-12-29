@@ -612,7 +612,7 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
   @keyframes cheerBounce { 50% { transform: translateY(-12px) scale(1.12); } }
   @keyframes cheerFall { to { transform: translateY(105vh) rotate(540deg); } }
   @media (prefers-reduced-motion: reduce) { .cheer-card, .cheer-ic { animation: none; } .cheer i { display: none; } }
-  .flash { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; gap: 10px; padding: calc(12px + env(safe-area-inset-top, 0px)) 16px calc(14px + env(safe-area-inset-bottom, 0px)); background: radial-gradient(circle at 50% 0%, #24361a, #0b1018 65%); text-align: center; }
+  .flash { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; gap: 10px; padding: calc(12px + env(safe-area-inset-top, 0px)) 16px calc(14px + env(safe-area-inset-bottom, 0px)); background: radial-gradient(circle at 15% 0%, #3b1a7a, transparent 55%), radial-gradient(circle at 100% 100%, #0a4a9c, transparent 55%), #090c24; text-align: center; }
   .fl-bars { display: flex; gap: 4px; } .fl-bars i { flex: 1; height: 4px; border-radius: 3px; background: rgba(255,255,255,.18); } .fl-bars i.on { background: var(--accent); }
   .fl-x { align-self: flex-end; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line-2); background: var(--surface); color: var(--text); flex: none; }
   .fl-body { flex: 1; min-height: 0; overflow: auto; display: flex; }
@@ -630,6 +630,28 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
   .fl-nav { display: flex; gap: 10px; } .fl-nav .btn:last-child { flex: 1; } .fl-nav .btn:disabled { opacity: .35; }
   @keyframes flUp { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) { .fl-slide > * { animation: none; } }
+  .fl-cta { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; gap: 7px; width: 100%; margin: 4px 0 16px; padding: 15px 14px 15px 12px; border: 0; border-radius: 999px; text-align: left; color: #fff; font: inherit; background: linear-gradient(100deg, #5b1fb8 0%, #1b1765 30%, #0c1a5c 62%, #0a6fe0 100%); box-shadow: 0 0 0 1.5px rgba(150,130,255,.75) inset, 0 0 22px rgba(70,90,255,.55), -8px 0 24px rgba(160,70,255,.35), 8px 6px 24px rgba(255,190,60,.25); }
+  .fl-cta::before { content: ""; position: absolute; z-index: -1; right: -10%; bottom: -70%; width: 60%; height: 120%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,196,70,.7), transparent); }
+  .fl-cta::after { content: ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: -40%; width: 30%; transform: skewX(-20deg); background: linear-gradient(90deg, transparent, rgba(255,255,255,.22), transparent); animation: fcShine 4s ease-in-out infinite; }
+  .fl-cta:active { transform: scale(.98); }
+  .fc-spark { position: relative; flex: none; width: 28px; height: 40px; color: #ffcc48; font-style: normal; text-shadow: 0 0 10px rgba(255,200,70,.8); }
+  .fc-spark i { position: absolute; font-style: normal; line-height: 1; } .fc-spark i:nth-child(1) { font-size: 1.9rem; left: 8px; top: 4px; } .fc-spark i:nth-child(2) { font-size: .8rem; left: 0; bottom: 0; } .fc-spark i:nth-child(3) { font-size: .65rem; right: -2px; top: 0; }
+  .fc-t { flex: 1; min-width: 0; display: block; } .fc-t b { display: block; font-size: clamp(.86rem, 4vw, 1.12rem); line-height: 1.25; } .fc-t em { font-style: normal; color: #ffd257; }
+  .fc-t small { display: block; margin-top: 3px; font-size: clamp(.55rem, 2.5vw, .68rem); line-height: 1.35; color: #c3d0ff; }
+  .fc-go { flex: none; font-size: 2rem; line-height: 1; font-weight: 700; }
+  .fc-ico { position: relative; flex: none; width: 62px; height: 46px; }
+  .fc-ico i { position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 7px; font-style: normal; background: linear-gradient(160deg, #6f8dff, #3a2fb0); box-shadow: 0 0 0 1px rgba(190,200,255,.6) inset, 0 3px 8px rgba(0,0,0,.35); }
+  .fc-ico i:nth-child(1) { left: 0; top: 0; width: 29px; height: 37px; font-size: 1.05rem; transform: rotate(-10deg); }
+  .fc-ico i:nth-child(2) { left: 22px; top: 11px; width: 26px; height: 32px; gap: 2px; align-items: flex-end; padding-bottom: 8px; box-sizing: border-box; background: linear-gradient(160deg, #55b4ff, #2150c8); transform: rotate(5deg); }
+  .fc-ico i:nth-child(3) { left: 43px; top: 20px; width: 20px; height: 26px; color: #ff6fc4; font-size: .95rem; background: linear-gradient(160deg, #b07cff, #5b2bb8); transform: rotate(12deg); }
+  .fc-ico u { width: 4px; border-radius: 1px; background: #fff; height: 7px; } .fc-ico u:nth-child(2) { height: 11px; } .fc-ico u:nth-child(3) { height: 16px; }
+  @keyframes fcShine { 0%, 55% { left: -40%; } 85%, 100% { left: 130%; } }
+  @media (prefers-reduced-motion: reduce) { .fl-cta::after { display: none; } }
+  /* les écrans du flashback aux mêmes couleurs */
+  .flash .fl-slide h2 { color: #ffd257; }
+  .flash .fl-bars i.on { background: linear-gradient(90deg, #a855f7, #3b9dff); }
+  .flash .fl-nav .btn.primary { background: linear-gradient(100deg, #7b2ff7, #1672e8); border-color: transparent; color: #fff; }
+  .flash .fl-num, .flash .fl-list > div { background: rgba(30,32,100,.55); border-color: rgba(140,130,255,.35); }
   .gb-t { color: var(--muted); font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; }
   .goalbar b { justify-self: end; }
   .gb-track { grid-column: 1 / -1; height: 6px; border-radius: 4px; background: rgba(255,255,255,.1); overflow: hidden; display: block; }
@@ -2200,8 +2222,8 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
     const root = $("viewProfile"); root.replaceChildren();
     const p = prof(); if (!p) return;
     root.append(h("h2", { class: "vt", text: "Profil" }));
-    if (canFlash(p)) root.append(h("button", { class: "btn primary block", type: "button", style: "margin-bottom:12px", onclick: openFlashback }, "✨ Voir le flashback " + FLASH_YEAR));
     root.append(profileHero());
+    if (canFlash(p)) root.append(flashButton());
     root.append(achievementsCard(p));
     root.append(bodyCard(p));
     celebFlush();
@@ -3001,6 +3023,14 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
     st.fav = [...ex.values()].sort((a, b) => b.n - a.n)[0] || null;
     st.progress = [...ex.values()].filter((e) => e.first > 0 && e.best > e.first).sort((a, b) => b.best / b.first - a.best / a.first).slice(0, 3);
     return st;
+  }
+  function flashButton() {
+    const sparks = h("span", { class: "fc-spark", "aria-hidden": "true" }, h("i", { text: "✦" }), h("i", { text: "✦" }), h("i", { text: "✦" }));
+    return h("button", { class: "fl-cta", type: "button", onclick: openFlashback }, sparks,
+      h("span", { class: "fc-t" }, h("b", null, "Revivre mon année ", h("em", { text: String(FLASH_YEAR) })),
+        h("small", { text: "Moments forts • Performances • Réussites" })),
+      h("span", { class: "fc-ico", "aria-hidden": "true" }, h("i", { text: "🏆" }), h("i", null, h("u"), h("u"), h("u")), h("i", { text: "♥" })),
+      h("span", { class: "fc-go", "aria-hidden": "true", text: "›" }));
   }
   function openFlashback() {
     const p = prof(); if (!canFlash(p) || $("flash")) return;
