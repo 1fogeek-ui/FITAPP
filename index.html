@@ -1023,11 +1023,23 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
   const prof = () => D.profiles.find((p) => p.id === D.current) || null;
 
   /* ---------- Exercices ---------- */
+  // exercices créés par les autres (autres profils du compte, et autres comptes via le serveur)
+  const SHARED_KEY = "tempo-shared-ex";
+  let SHARED = []; try { SHARED = JSON.parse(lsGet(SHARED_KEY) || "[]"); } catch (e) {}
+  if (!Array.isArray(SHARED)) SHARED = [];
+  const exKey = (c) => (String(c.cat) + "|" + String(c.name)).trim().toLowerCase();
+  function customList() { // ceux du profil d’abord ; un même nom dans la même catégorie n’apparaît qu’une fois
+    const p = prof(), ids = new Set(), names = new Set(), out = [];
+    [].concat(p ? p.custom : [], ...D.profiles.map((x) => x.custom), SHARED).forEach((c) => {
+      if (!c || !c.id || !c.name || !c.cat || ids.has(c.id) || names.has(exKey(c))) return;
+      ids.add(c.id); names.add(exKey(c)); out.push(c);
+    });
+    return out;
+  }
   function exInfo(id) {
     const b = BASE_IDX.get(id);
     if (b) return b;
-    const p = prof();
-    const c = p && p.custom.find((x) => x.id === id);
+    const c = [].concat(...D.profiles.map((x) => x.custom), SHARED).find((x) => x && x.id === id);
     return c ? { id: c.id, name: c.name, cats: [c.cat], warn: false, custom: true } : null;
   }
   // Ordre des boutons de catégories : les plus utilisées d'abord
@@ -1061,14 +1073,13 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
   const chipFor = (c) => { const g = GROUPS.find((x) => x.cats.indexOf(c) >= 0); return g ? g.label : (BASE_CATS.indexOf(c) >= 0 ? "Tout" : c); };
 
   function allCats() {
-    const p = prof(); const extra = [];
-    if (p) p.custom.forEach((c) => { if (!BASE_CATS.includes(c.cat) && !extra.includes(c.cat)) extra.push(c.cat); });
+    const extra = [];
+    customList().forEach((c) => { if (!BASE_CATS.includes(c.cat) && !extra.includes(c.cat)) extra.push(c.cat); });
     return BASE_CATS.concat(extra);
   }
   function catExercises(cat) {
     const ids = (BASE_BY_CAT.get(cat) || []).slice();
-    const p = prof();
-    if (p) p.custom.filter((c) => c.cat === cat).forEach((c) => ids.push(c.id));
+    customList().filter((c) => c.cat === cat).forEach((c) => ids.push(c.id));
     return ids.map(exInfo).filter(Boolean);
   }
   function allExercises() {
@@ -1308,7 +1319,7 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
       addTargets(id),
       h("label", { class: "btn block" }, (hasPhoto ? "📷 Changer la photo" : "📷 Ajouter une photo"), input),
       ownPhoto ? h("button", { class: "btn block", type: "button", onclick: () => { delete p.photos[id]; saveData(); openDetail(id); } }, "Retirer ma photo") : null,
-      ex.custom ? (ui.confirm === delKey
+      ex.custom && p.custom.some((c) => c.id === id) ? (ui.confirm === delKey
         ? h("button", { class: "btn danger block", type: "button", onclick: () => {
             p.custom = p.custom.filter((c) => c.id !== id); p.plan = p.plan.filter((x) => x !== id); delete p.photos[id];
             ui.confirm = null; saveData(); toast("Exercice supprimé"); closeSheet();
@@ -2189,9 +2200,9 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
     const root = $("viewProfile"); root.replaceChildren();
     const p = prof(); if (!p) return;
     root.append(h("h2", { class: "vt", text: "Profil" }));
+    if (canFlash(p)) root.append(h("button", { class: "btn primary block", type: "button", style: "margin-bottom:12px", onclick: openFlashback }, "✨ Voir le flashback " + FLASH_YEAR));
     root.append(profileHero());
     root.append(achievementsCard(p));
-    if (canFlash(p)) root.append(h("button", { class: "btn block", type: "button", style: "margin-bottom:12px", onclick: openFlashback }, "✨ Voir le flashback " + FLASH_YEAR));
     root.append(bodyCard(p));
     celebFlush();
 
@@ -2955,8 +2966,10 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
 
   /* ---------- Flashback de l’année : bilan, histoire à deux et cap sur l’année suivante ---------- */
   const FLASH_YEAR = 2026;
-  const FLASH_ONLY = "faissal"; // essai privé : seul ce profil voit le flashback ; mettre "" pour l’ouvrir à tous
-  const canFlash = (p) => !!p && (!FLASH_ONLY || String(p.name).trim().toLowerCase() === FLASH_ONLY);
+  // faissal : tout de suite (essai) ; helene : à partir du 1er janvier ; les autres profils : jamais
+  const FLASH_ACCESS = { faissal: 0, helene: new Date(FLASH_YEAR + 1, 0, 1).getTime() };
+  const plainName = (n) => String(n).normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+  const canFlash = (p) => { if (!p) return false; const k = plainName(p.name); return Object.prototype.hasOwnProperty.call(FLASH_ACCESS, k) && Date.now() >= FLASH_ACCESS[k]; };
   // l’histoire : les textes se modifient ici
   const STORY = [
     { img: "flashback/mains.jpg", title: "Il était une fois…", text: "Deux mains qui ne voulaient plus se lâcher. Un jour, elles ont décidé d’attraper aussi des haltères. Ensemble." },
@@ -2966,7 +2979,7 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
   ];
   function yearStats(p, year) {
     const all = p.history.slice().sort((a, b) => a.date - b.date), list = all.filter((r) => new Date(r.date).getFullYear() === year);
-    const st = { n: list.length, ms: 0, sets: 0, reps: 0, vol: 0, kcal: 0, weeks: new Set(), month: null, longest: 0, fav: null, progress: [] };
+    const st = { n: list.length, ms: 0, sets: 0, reps: 0, vol: 0, kcal: 0, weeks: new Set(), month: null, longest: 0, fav: null, progress: [], glutes: [] };
     const months = new Map(), ex = new Map();
     list.forEach((r) => {
       st.ms += r.presence || 0; st.kcal += kcalInfo(p, r).total; st.weeks.add(weekStartOf(r.date)); st.longest = Math.max(st.longest, r.presence || 0);
@@ -2975,12 +2988,16 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
         const log = it.log || []; if (!log.length) return;
         st.sets += log.length; log.forEach((x) => { st.reps += x.r || 0; st.vol += (x.w || 0) * (x.r || 0); });
         if (!it.id) return;
-        const e = ex.get(it.id) || { name: it.name, n: 0, first: 0, best: 0 }, w = Math.max(...log.map((x) => x.w || 0));
-        e.n++; if (w > 0 && !e.first) e.first = w; e.best = Math.max(e.best, w); ex.set(it.id, e);
+        const info = exInfo(it.id), e = ex.get(it.id) || { name: it.name, n: 0, first: 0, best: 0, reps: 0, glute: (info ? info.cats : [it.cat]).includes("Fessiers") }, w = Math.max(...log.map((x) => x.w || 0));
+        const r = Math.max(0, ...log.filter((x) => (x.w || 0) === w).map((x) => x.r || 0)); // répétitions au poids le plus lourd
+        e.n++; if (w > 0 && !e.first) e.first = w;
+        if (w > e.best) { e.best = w; e.reps = r; } else if (w === e.best) e.reps = Math.max(e.reps, r);
+        ex.set(it.id, e);
       });
     });
     const top = [...months.entries()].sort((a, b) => b[1] - a[1])[0];
     if (top) st.month = { name: new Date(year, top[0], 1).toLocaleDateString("fr-FR", { month: "long" }), n: top[1] };
+    st.glutes = [...ex.values()].filter((e) => e.glute).sort((a, b) => b.n - a.n).slice(0, 5);
     st.fav = [...ex.values()].sort((a, b) => b.n - a.n)[0] || null;
     st.progress = [...ex.values()].filter((e) => e.first > 0 && e.best > e.first).sort((a, b) => b.best / b.first - a.best / a.first).slice(0, 3);
     return st;
@@ -2999,6 +3016,8 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
         st.progress.map((e) => h("div", null, h("b", { text: "🏆 " + e.name }), h("span", { text: fmtNum(e.first) + " kg → " + fmtNum(e.best) + " kg" }))),
         st.fav ? h("div", null, h("b", { text: "❤️ Ton exercice fétiche" }), h("span", { text: st.fav.name + " · " + plural(st.fav.n, "séance") })) : null,
         h("div", null, h("b", { text: "⏱️ Ta plus longue séance" }), h("span", { text: durShort(st.longest) })))] : null,
+      st.glutes.length ? () => [title("Tes machines fessiers 🍑", "Tes records de l’année."), h("div", { class: "fl-list" }, st.glutes.map((e) => h("div", null, h("b", { text: e.name }),
+        h("span", { text: (e.best > 0 ? "Record : " + fmtNum(e.best) + " kg" + (e.reps ? " × " + e.reps + " rép." : "") + (e.best > e.first ? " · +" + fmtNum(e.best - e.first) + " kg" : "") : e.reps + " rép.") + " · " + plural(e.n, "séance") }))))] : null,
       ...STORY.map((c) => () => {
         let media;
         if (c.video) {
@@ -3016,22 +3035,33 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
     let i = 0;
     const bars = h("div", { class: "fl-bars" }, slides.map(() => h("i"))), body = h("div", { class: "fl-body" });
     const back = h("button", { class: "btn", type: "button", onclick: () => go(i - 1) }, "‹"), fwd = h("button", { class: "btn primary", type: "button", onclick: () => (i < slides.length - 1 ? go(i + 1) : close()) });
-    const close = () => { box.remove(); document.body.style.overflow = ""; };
+    lsSet("tempo-flash-" + FLASH_YEAR + "-" + p.id, "1");
+    const close = () => { box.remove(); document.body.style.overflow = ""; tellReplay(p); };
     const box = h("div", { class: "flash", id: "flash", role: "dialog", "aria-modal": "true", "aria-label": "Flashback " + FLASH_YEAR },
       bars, h("button", { class: "fl-x", type: "button", "aria-label": "Fermer", onclick: close }, "✕"), body, h("div", { class: "fl-nav" }, back, fwd));
     function go(k) {
-      i = k; body.replaceChildren(h("div", { class: "fl-slide" }, slides[i]())); body.scrollTop = 0;
+      i = k; body.replaceChildren(h("div", { class: "fl-slide" }, slides[i]().flat(Infinity))); body.scrollTop = 0;
       [...bars.children].forEach((b, n) => b.classList.toggle("on", n <= i));
       back.disabled = i === 0; fwd.textContent = i === slides.length - 1 ? "C’est parti pour " + next + " 💪" : "Continuer ›";
     }
     document.body.append(box); document.body.style.overflow = "hidden"; go(0);
   }
-  // en janvier, le flashback s’ouvre tout seul une fois par profil
+  // après le premier visionnage : où le retrouver
+  function tellReplay(p) {
+    const key = "tempo-flash-told-" + FLASH_YEAR + "-" + p.id; if (lsGet(key)) return; lsSet(key, "1");
+    openSheet("Ton flashback reste là 💚", [h("p", { class: "muted", text: "Tu peux le revoir quand tu veux dans l’onglet Profil, avec le bouton « Voir le flashback " + FLASH_YEAR + " » tout en haut." })],
+      h("button", { class: "btn primary block", type: "button", onclick: closeSheet }, "D’accord"));
+  }
+  // à partir du 1er janvier : un popup propose le flashback, tant qu’il n’a pas été regardé
+  let flashAsked = "";
   function maybeFlashback() {
-    const p = prof(), now = new Date(); if (!canFlash(p) || now.getFullYear() !== FLASH_YEAR + 1 || now.getMonth() !== 0) return;
-    const key = "tempo-flash-" + FLASH_YEAR + "-" + p.id;
-    if (lsGet(key) || sessionActive() || !$("overlay").hidden || !p.history.some((r) => new Date(r.date).getFullYear() === FLASH_YEAR)) return;
-    lsSet(key, "1"); openFlashback();
+    const p = prof(); if (!canFlash(p) || Date.now() < new Date(FLASH_YEAR + 1, 0, 1).getTime()) return;
+    if (flashAsked === p.id || lsGet("tempo-flash-" + FLASH_YEAR + "-" + p.id) || sessionActive() || !$("overlay").hidden || $("flash")) return;
+    if (!p.history.some((r) => new Date(r.date).getFullYear() === FLASH_YEAR)) return;
+    flashAsked = p.id;
+    openSheet("🎉 Ton flashback " + FLASH_YEAR + " est prêt", [h("p", { class: "muted", text: p.name + ", une petite surprise t’attend : ton année, tes records… et votre histoire." })],
+      h("div", { class: "stack" }, h("button", { class: "btn primary block", type: "button", onclick: () => { closeSheet(); openFlashback(); } }, "✨ Voir le flashback " + FLASH_YEAR),
+        h("button", { class: "btn block", type: "button", onclick: closeSheet }, "Plus tard")));
   }
 
   function progAll(root, hist) {
@@ -3346,6 +3376,12 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
         res.forEach((r) => { D.sync.profiles[r.id] = { at: r.updated_at, h: hs.get(r.id) }; });
       }
       if (!D.current && D.profiles[0]) D.current = D.profiles[0].id;
+
+      // 1 bis) exercices partagés ; sans le script SQL, on continue sans erreur
+      try {
+        const all = await rpc("tempo_exercises_sync", { p_rows: D.profiles.flatMap((p) => p.custom).slice(0, 200).map((c) => ({ id: c.id, name: String(c.name).slice(0, 60), cat: String(c.cat).slice(0, 30) })) });
+        if (Array.isArray(all) && JSON.stringify(all) !== JSON.stringify(SHARED)) { SHARED = all; lsSet(SHARED_KEY, JSON.stringify(all)); changed = true; }
+      } catch (e) {}
 
       // 2) photos
       const srvPh = (await rpc("tempo_photos_list")) || [];
