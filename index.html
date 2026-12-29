@@ -598,6 +598,20 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
   .wkb.sm { width: 38px; height: 38px; font-size: 1.3rem; }
   .goalbar { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; width: 100%; text-align: left; border: 1px solid var(--line-2); background: var(--surface); color: var(--text); border-radius: 16px; padding: 10px 14px; margin: 0 0 12px; font-size: .85rem; }
   .goalbar[hidden] { display: none; }
+  .goalbar .gb-win { grid-column: 1 / -1; color: var(--accent); font-weight: 800; font-size: .95rem; }
+  .goalbar small { grid-column: 1 / -1; color: var(--muted); }
+  .cheer { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(5,10,16,.8); overflow: hidden; animation: cheerFade 3.5s ease both; }
+  .cheer-card { position: relative; max-width: 340px; width: 100%; text-align: center; background: var(--surface-2); border: 1px solid var(--accent); border-radius: 26px; padding: 26px 22px; animation: cheerPop .55s cubic-bezier(.2,1.5,.4,1) both; }
+  .cheer-ic { display: block; font-size: 3.6rem; animation: cheerBounce .9s ease-in-out .5s 3; }
+  .cheer-card b { display: block; margin-top: 8px; font-size: 1.5rem; color: var(--accent); }
+  .cheer-card p { margin: 8px 0 0; color: var(--text); line-height: 1.45; }
+  .cheer i { position: absolute; top: -14px; width: 8px; height: 14px; border-radius: 2px; background: var(--accent); animation: cheerFall 2.4s linear both; }
+  .cheer i:nth-of-type(3n) { background: #fff; } .cheer i:nth-of-type(3n+1) { background: #5ad1ff; }
+  @keyframes cheerFade { 0% { opacity: 0; } 8%, 88% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes cheerPop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: scale(1); } }
+  @keyframes cheerBounce { 50% { transform: translateY(-12px) scale(1.12); } }
+  @keyframes cheerFall { to { transform: translateY(105vh) rotate(540deg); } }
+  @media (prefers-reduced-motion: reduce) { .cheer-card, .cheer-ic { animation: none; } .cheer i { display: none; } }
   .gb-t { color: var(--muted); font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; }
   .goalbar b { justify-self: end; }
   .gb-track { grid-column: 1 / -1; height: 6px; border-radius: 4px; background: rgba(255,255,255,.1); overflow: hidden; display: block; }
@@ -1447,7 +1461,44 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
     if (sessionActive()) return;
     const keep = getCurEx();
     S = fresh(); S.sessionStart = now; S.pid = D.current; S.curEx = keep;
-    ensureAudio(); lockScreen(); startTicker();
+    ensureAudio(); lockScreen(); startTicker(); showCheer();
+  }
+  const CHEERS = [
+    ["🔥", "C’est parti !", "Chaque série te rapproche de ton objectif."],
+    ["💪", "Tu es là, bravo !", "Le plus dur est fait : commencer."],
+    ["🚀", "Décollage immédiat", "Aujourd’hui, tu vas plus loin qu’hier."],
+    ["⚡", "Plein d’énergie", "Ton futur toi te remercie déjà."],
+    ["🏆", "Mode champion activé", "Une répétition à la fois, et tu vas tout donner."],
+    ["🌟", "Quelle régularité !", "Venir, c’est déjà gagner."],
+    ["🦁", "Réveille le lion", "Tu as plus de force que tu ne le crois."],
+    ["🎯", "Objectif en vue", "Concentration, technique, et ça va payer."],
+    ["🏔️", "Un pas de plus", "Les sommets se gravissent séance après séance."],
+    ["💥", "Ça va envoyer", "Montre à cette barre qui commande."],
+    ["🌱", "Tu construis du solide", "Les progrès d’aujourd’hui sont tes forces de demain."],
+    ["🥇", "Respect !", "Beaucoup en parlent, toi tu le fais."],
+    ["😤", "Rien ne t’arrête", "Souffle, ancre tes pieds et fonce."],
+    ["✨", "Belle décision", "Tu ne regretteras jamais une séance faite."],
+    ["🐺", "Instinct de gagnant", "Reste dans ta bulle et savoure chaque série."],
+    ["🎸", "Monte le son", "C’est ton moment, profite à fond."],
+    ["🧠", "Tête froide, cœur chaud", "La qualité d’abord, le poids suivra."],
+    ["🛡️", "Plus fort chaque jour", "Ta discipline est ta meilleure arme."],
+    ["🌈", "Bonne séance !", "Fais-toi du bien, tu le mérites."],
+    ["⏱️", "Ton heure à toi", "Laisse le reste dehors, ici c’est pour toi."]
+  ];
+  function showCheer() {
+    // les 10 derniers messages ne peuvent pas ressortir
+    let seen = []; try { seen = JSON.parse(lsGet("tempo-cheers") || "[]"); } catch (e) {}
+    if (!Array.isArray(seen)) seen = [];
+    const pool = CHEERS.map((c, i) => i).filter((i) => seen.indexOf(i) < 0);
+    const i = pool[Math.floor(Math.random() * pool.length)];
+    lsSet("tempo-cheers", JSON.stringify(seen.concat(i).slice(-10)));
+    const [icon, title, text] = CHEERS[i];
+    const old = $("cheer"); if (old) old.remove();
+    const box = h("div", { class: "cheer", id: "cheer", role: "status", onclick: () => box.remove() },
+      Array.from({ length: 18 }, (_, k) => h("i", { style: "left:" + (k * 5.6 + 2) + "%;animation-delay:" + ((k * 7) % 10) / 10 + "s" })),
+      h("div", { class: "cheer-card" }, h("span", { class: "cheer-ic", text: icon }), h("b", { text: title }), h("p", { text })));
+    document.body.append(box);
+    setTimeout(() => box.remove(), 3500);
   }
   function closeMode(now) {
     if (S.mode) {
@@ -2280,7 +2331,6 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
     const root = $("viewProg"); root.replaceChildren(); const p = prof(); if (!p) return;
     const st = ui.prog;
     root.append(h("h2", { class: "vt", text: "Progrès" }));
-    root.append(goalCard(p));
     const hist = p.history.slice().sort((a, b) => a.date - b.date);
     if (!hist.length) {
       root.append(h("div", { class: "card" }, h("p", { class: "muted", style: "margin:0", text: "Aucune séance enregistrée pour l’instant. Terminez une séance : elle apparaîtra ici avec ses séries, poids et répétitions." })));
@@ -2575,6 +2625,7 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
     const kg = (v) => fmtNum(Math.round(v * 10) / 10) + " kg";
     const rows = [...map.values()].filter((m) => !isCardioCat(m.cat)).sort((a, b) => a.name.localeCompare(b.name, "fr")).map((m) => {
       const ser = exSeries(hist, m.id), sets = ser.flatMap((x) => x.log);
+      if (ser.length < 2) return null; // fait une seule fois : rien à comparer
       const top = sets.reduce((a, y) => ((y.w || 0) > (a.w || 0) || ((y.w || 0) === (a.w || 0) && ((y.r || 0) > (a.r || 0) || (!y.r && (y.ms || 0) > (a.ms || 0)))) ? y : a), sets[0]);
       const gains = [], wi = ser.findIndex((x) => x.maxW > 0), key = wi >= 0 ? "maxW" : ser.some((x) => x.maxR > 0) ? "maxR" : "ms";
       const i0 = Math.max(0, wi), later = ser.slice(i0 + 1), best = Math.max(...ser.map((x) => x[key]));
@@ -2585,13 +2636,14 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
         const r0 = repsAt([ser[i0]]), r1 = repsAt(later);
         if (r0 && r1 > r0) gains.push("+" + (r1 - r0) + " rép. à " + kg(w0));
       }
+      if (!gains.length) return null; // pas encore d’évolution
       const rec = key === "maxW" ? kg(top.w) + (top.r > 0 ? " × " + top.r + " rép." : "") : key === "maxR" ? best + " rép." : fmtLong(best);
       return h("div", { class: "exb" }, h("div", { class: "kv" }, h("span", { text: m.name }), h("b", { text: rec })),
-        gains.length ? h("span", { class: "rec-up", text: "Depuis le " + dateStr(ser[i0].date) + " : " + gains.join(" · ") }) : null);
-    });
-    if (!rows.length) return null;
+        h("span", { class: "rec-up", text: "Depuis le " + dateStr(ser[i0].date) + " : " + gains.join(" · ") }));
+    }).filter(Boolean);
+    if (!rows.length) rows.push(h("p", { class: "muted small", style: "margin:0", text: "Tes progrès apparaîtront ici dès que tu feras mieux sur un exercice déjà travaillé." }));
     // replié par défaut ; il reste ouvert quand la page se redessine
-    const d = h("details", { class: "hist" }, h("summary", null, h("b", { text: "Mes records" }), h("span", { class: "muted small", text: plural(rows.length, "exercice") })), h("div", { class: "hb" }, rows));
+    const d = h("details", { class: "hist" }, h("summary", null, h("b", { text: "Mes records" }), h("span", { class: "muted small", text: rows[0].tagName === "P" ? "" : plural(rows.length, "exercice") })), h("div", { class: "hb" }, rows));
     d.open = !!ui.prog.recsOpen; d.addEventListener("toggle", () => { ui.prog.recsOpen = d.open; });
     return d;
   }
@@ -2848,33 +2900,14 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
     openSheet(badges.length > 1 ? "Nouveaux badges !" : "Nouveau badge !", [h("div", { class: "stack" }, ...badges.map((b) => badgeCard(b, g, st)))], h("button", { class: "btn primary block", type: "button", onclick: closeSheet }, "Super !"));
     markSeen(p, badges); saveData();
   }
-  function goalRing(done, goal) {
-    const R = 34, C = 2 * Math.PI * R, f = Math.min(1, done / goal);
-    const svg = svgEl("svg", { viewBox: "0 0 90 90", class: "ring", role: "img", "aria-label": done + " séances sur " + goal });
-    svg.append(svgEl("circle", { cx: 45, cy: 45, r: R, fill: "none", "stroke-width": 9, class: "ring-bg" }),
-      svgEl("circle", { cx: 45, cy: 45, r: R, fill: "none", "stroke-width": 9, "stroke-linecap": "round", class: "ring-fg", "stroke-dasharray": (C * f).toFixed(1) + " " + C.toFixed(1), transform: "rotate(-90 45 45)" }),
-      svgEl("text", { x: 45, y: 53, "text-anchor": "middle", class: "ring-t" }, done + "/" + goal));
-    return svg;
-  }
-  function goalCard(p) {
-    const st = weekStats(p); const left = Math.max(0, st.goal - st.done);
-    const msg = left === 0 ? "Objectif atteint cette semaine, bravo !" : left === 1 ? "Encore 1 séance pour atteindre l’objectif" : "Encore " + left + " séances pour atteindre l’objectif";
-    const set = (d) => { p.goal = Math.min(7, Math.max(1, st.goal + d)); saveData(); renderProg(); renderGoalBar(); };
-    return h("section", { class: "card goal" }, h("h3", { text: "Objectif de la semaine" }),
-      h("div", { class: "goal-row" }, goalRing(st.done, st.goal),
-        h("div", { class: "goal-t" }, h("b", { text: plural(st.done, "séance") + " cette semaine" }), h("small", { text: msg }), st.streak ? h("small", { class: "streak", text: "★ " + plural(st.streak, "semaine") + " de suite" }) : null)),
-      h("div", { class: "goal-set" }, h("span", { text: "Mon objectif" }),
-        h("button", { class: "wkb sm", type: "button", "aria-label": "Une séance de moins par semaine", disabled: st.goal <= 1, onclick: () => set(-1) }, "−"),
-        h("b", { text: plural(st.goal, "séance") + "/sem." }),
-        h("button", { class: "wkb sm", type: "button", "aria-label": "Une séance de plus par semaine", disabled: st.goal >= 7, onclick: () => set(1) }, "+")));
-  }
   function renderGoalBar() {
     const bar = $("goalBar"); if (!bar) return; const p = prof(); bar.replaceChildren();
     bar.hidden = !p || sessionActive() || !el.summary.hidden;
     if (bar.hidden) return;
     const st = weekStats(p);
-    bar.append(h("span", { class: "gb-t", text: "Cette semaine" }), h("b", { text: st.done + " / " + st.goal + " séances" + (st.streak ? " · ★ " + st.streak : "") }), h("span", { class: "gb-track" }, h("span", { class: "gb-fill", style: "width:" + Math.min(100, Math.round((100 * st.done) / st.goal)) + "%" })));
-
+    bar.hidden = st.done < st.goal;
+    if (bar.hidden) return;
+    bar.append(h("span", { class: "gb-win", text: "🎉 Félicitations ! Objectif de la semaine atteint" }), h("small", { text: plural(st.done, "séance") + " cette semaine" + (st.streak ? " · ★ " + plural(st.streak, "semaine") + " de suite" : "") + ". Continue comme ça, tu es sur une superbe lancée !" }));
   }
   function calendarCard(hist, st) {
     const now = new Date(); if (st.month == null) st.month = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
