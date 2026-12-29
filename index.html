@@ -2476,7 +2476,7 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
     else sb.append(kv("Exercice", fmtLong(r.ex)), kv("Repos", fmtLong(r.rest)), kv("Non comptabilisé", fmtLong(r.other)));
     sb.append(kcalRows(r));
     if (opts.del) { const { p: pp, rerender } = opts.del; sb.append(ui.confirm === delKey
-      ? h("button", { class: "btn mini danger", type: "button", onclick: () => { const i = pp.history.indexOf(r); if (i >= 0) pp.history.splice(i, 1); ui.confirm = null; saveData(); renderGoalBar(); rerender(); } }, "Confirmer la suppression")
+      ? h("button", { class: "btn mini danger", type: "button", onclick: () => { const i = pp.history.indexOf(r); if (i >= 0) pp.history.splice(i, 1); ui.confirm = null; settleGame(pp); saveData(); renderGoalBar(); rerender(); } }, "Confirmer la suppression")
       : h("button", { class: "btn mini", type: "button", onclick: () => { ui.confirm = delKey; rerender(); } }, "Supprimer cette séance")); }
     const sumD = h("details", { class: "sx-sum" }, h("summary", null, ico("bars", 18), h("span", { text: "Voir le résumé détaillé" }), h("span", { class: "sx-chev" }, ico("chevron", 18))), sb);
     if (opts.del && ui.confirm === delKey) sumD.open = true;
@@ -2763,7 +2763,7 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
   }
   /* ============ FH PULSE ACHIEVEMENTS : points, niveaux et badges ============
      Tout est DÉDUIT de l'historique des séances (source de vérité) : aucun total saisi à la main, aucun doublon possible.
-     Seules les dates d'obtention des badges et le record de points sont mémorisés (profil.game), pour qu'un badge acquis ne disparaisse jamais. */
+     Seules les dates d'obtention des badges sont mémorisées (profil.game). Supprimer une séance retire ses points, et les badges qui ne sont plus mérités. */
   /* GAME-PURE-BEGIN */
   // Un badge tous les 12 séances (≈ 1 mois d'entraînement à 3 séances par semaine) : 12 badges = 144 séances = 1 an
   const BADGES = [
@@ -2820,7 +2820,10 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
   function gameStats(p) {
     const hist = p.history.slice().sort((a, b) => a.date - b.date), goal = goalOf(p), perWeek = new Map(), parts = new Map(); let pts = 0;
     hist.forEach((r) => { const wk = weekStartOf(r.date), k = (perWeek.get(wk) || 0) + 1; perWeek.set(wk, k); const pa = sessionParts(hist, r, k === goal); parts.set(r, pa); pts += pa.total; });
-    const g = gameOf(p), n = hist.length, points = Math.max(pts, g.peak || 0), level = levelOf(points);
+    const g = gameOf(p), n = hist.length, points = pts, level = levelOf(points);
+    // pas de triche : un badge dont le seuil n'est plus atteint est retiré (il sera refêté s'il est regagné)
+    BADGES.forEach((b) => { if (n < b.at && g.badges[b.code]) { delete g.badges[b.code]; g.seen = g.seen.filter((c) => c !== b.code); } });
+    if (!g.badges.INITIE) delete g.first;
     const unlocked = BADGES.filter((b) => g.badges[b.code]);
     return { sessions: n, points, level, from: levelAt(level), to: levelAt(level + 1), unlocked, highest: unlocked[unlocked.length - 1] || null, prog: badgeProgress(n, g.badges), parts, hist };
   }
@@ -2829,8 +2832,7 @@ details.hist[open] { border-color: rgba(205,240,120,.5); background: rgba(205,24
     const g = gameOf(p), hist = p.history.slice().sort((a, b) => a.date - b.date), fresh = [];
     BADGES.forEach((b) => { if (hist.length >= b.at && !g.badges[b.code]) { g.badges[b.code] = hist[b.at - 1].date; fresh.push(b); } });
     if (g.badges.INITIE && !Number.isFinite(g.first) && hist.length) g.first = hist[0].date;   // point de départ du 1er badge, gardé même si l'historique change
-    const st = gameStats(p); if (st.points > g.peak) g.peak = st.points;
-    return { fresh, st };
+    return { fresh, st: gameStats(p) };
   }
   // temps mis pour obtenir un badge : depuis le badge précédent (ou depuis la 1re séance pour INITIÉ)
   function badgeTook(p, b) {
