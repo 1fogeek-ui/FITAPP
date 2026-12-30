@@ -723,10 +723,18 @@ details.hist[open] { border-color: rgba(var(--t2),.5); background: rgba(var(--t2
   .bm-off { fill: var(--line-2); opacity: .75; }
   .bm-on { fill: var(--c1); filter: drop-shadow(0 0 4px var(--c1)); }
   .bm-cap { display: flex; justify-content: space-around; max-width: 300px; margin: 4px auto 12px; color: var(--muted); font-size: .75rem; font-weight: 700; }
-  .bm-row { display: grid; grid-template-columns: 110px 1fr 26px; align-items: center; gap: 10px; padding: 5px 0; font-size: .85rem; }
-  .bm-row b { text-align: right; }
-  .bm-track { height: 8px; border-radius: 6px; background: var(--track); overflow: hidden; }
-  .bm-track i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--c2), var(--c1)); }
+  .bm-row { display: grid; grid-template-columns: 110px 1fr 20px; align-items: center; gap: 10px; width: 100%; padding: 7px 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: .85rem; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .bm-i { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line-2); color: var(--muted); font-size: .7rem; font-weight: 800; font-style: italic; display: flex; align-items: center; justify-content: center; }
+  .bm-row[aria-expanded="true"] .bm-i { background: var(--c1); border-color: var(--c1); color: #fff; }
+  .bm-tip { margin: 2px 0 8px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line-2); font-size: .85rem; }
+  .bm-tip > b { color: var(--c1); }
+  .bm-tip small { display: block; margin-top: 8px; color: var(--muted); font-size: .7rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+  .bm-tip p { display: flex; justify-content: space-between; gap: 10px; margin: 4px 0 0; }
+  .bm-tip em { font-style: normal; color: var(--muted); white-space: nowrap; }
+  .bm-on { cursor: pointer; }
+  .bm-track { display: flex; height: 8px; border-radius: 6px; background: var(--track); overflow: hidden; }
+  .bm-track i { display: block; height: 100%; background: linear-gradient(90deg, var(--c2), var(--c1)); }
+  .bm-track i.bm-sec { opacity: .38; }
   .bl-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .bl-two .card { min-width: 0; }
   .mb { display: block; width: 100%; height: 46px; margin: 8px 0 4px; }
@@ -1705,21 +1713,88 @@ details.hist[open] { border-color: rgba(var(--t2),.5); background: rgba(var(--t2
   let onSessionFinished = () => {}; // remplacé par le module de synchronisation (félicitations du coach)
   /* BILAN-BEGIN */
   /* ---------- Bilan de fin de séance : anneaux, muscles travaillés, petits graphiques ---------- */
-  const MUSCLE_ZONES = { "Pectoraux": ["pec"], "Épaules": ["sho", "shoB"], "Biceps": ["bic"], "Triceps": ["tri"], "Abdominaux": ["abs"], "Dos": ["back"], "Fessiers": ["glu"], "Quadriceps": ["qua"], "Ischio-jambiers": ["ham"], "Mollets": ["cal", "calB"] };
+  // muscles de chaque exercice, d’après la base de connaissances « muscles et exercices » (repères qualitatifs, pas des mesures)
+  // [principaux, secondaires, sollicitation faible] ; les stabilisateurs ne sont pas comptés
+  const EXO_MUSCLES = {
+    "Développé couché machine": [["Pectoraux"], ["Triceps", "Épaules"], []],
+    "Développé incliné barre": [["Pectoraux"], ["Épaules", "Triceps"], []],
+    "Chest press machine": [["Pectoraux"], ["Triceps", "Épaules"], []],
+    "Pec deck": [["Pectoraux"], [], ["Épaules"]],
+    "Butterfly machine": [["Pectoraux"], [], ["Épaules"]],
+    "Écarté poulie vis-à-vis": [["Pectoraux"], [], ["Épaules"]],
+    "Tractions assistées machine": [["Dos"], ["Biceps", "Avant-bras"], []],
+    "Tirage vertical devant": [["Dos"], ["Biceps", "Avant-bras"], []],
+    "Tirage vertical prise large": [["Dos"], ["Biceps", "Avant-bras"], []],
+    "Tirage vertical machine": [["Dos"], ["Biceps", "Avant-bras"], []],
+    "Tirage horizontal poulie": [["Dos"], ["Épaules", "Biceps"], []],
+    "Rowing barre": [["Dos"], ["Épaules", "Biceps"], []],
+    "Rowing machine convergente": [["Dos"], ["Épaules", "Biceps"], []],
+    "Rowing poulie basse": [["Dos"], ["Épaules", "Biceps"], []],
+    "Rowing horizontal machine": [["Dos"], ["Épaules", "Biceps"], []],
+    "Tirage bras tendus poulie": [["Dos"], [], ["Triceps"]],
+    "Extensions lombaires": [["Dos"], ["Fessiers", "Ischio-jambiers"], []],
+    "Soulevé de terre roumain": [["Ischio-jambiers", "Fessiers"], ["Adducteurs"], []],
+    "Soulevé de terre roumain Smith machine": [["Ischio-jambiers", "Fessiers"], ["Adducteurs"], []],
+    "Développé épaules machine": [["Épaules"], ["Triceps"], []],
+    "Élévations latérales unilatérales poulie": [["Épaules"], [], ["Dos"]],
+    "Élévations latérales haltères": [["Épaules"], [], ["Dos"]],
+    "Élévations frontales haltères": [["Épaules"], [], ["Pectoraux"]],
+    "Oiseau machine": [["Épaules"], ["Dos"], []],
+    "Face pull poulie": [["Épaules", "Dos"], [], []],
+    "Tirage menton barre": [["Épaules"], ["Dos", "Biceps"], []],
+    "Tirage menton haltères": [["Épaules"], ["Dos", "Biceps"], []],
+    "Tirage menton poulie": [["Épaules"], ["Dos", "Biceps"], []],
+    "Curl barre EZ": [["Biceps"], ["Avant-bras"], []],
+    "Curl poulie basse barre": [["Biceps"], ["Avant-bras"], []],
+    "Curl haltères (homme)": [["Biceps"], ["Avant-bras"], []],
+    "Curl haltères (femme)": [["Biceps"], ["Avant-bras"], []],
+    "Curl machine pupitre": [["Biceps"], [], ["Avant-bras"]],
+    "Curl incliné assis": [["Biceps"], [], ["Avant-bras"]],
+    "Extension triceps poulie haute corde": [["Triceps"], [], []],
+    "Pushdown triceps": [["Triceps"], [], []],
+    "Extension triceps machine": [["Triceps"], [], []],
+    "Dips triceps": [["Triceps", "Pectoraux"], ["Épaules"], []],
+    "Presse à cuisses": [["Quadriceps"], ["Fessiers", "Adducteurs"], ["Mollets"]],
+    "Presse à cuisses horizontale": [["Quadriceps"], ["Fessiers", "Adducteurs"], ["Mollets"]],
+    "Leg extension": [["Quadriceps"], [], []],
+    "Fentes avant": [["Quadriceps", "Fessiers"], ["Adducteurs"], ["Ischio-jambiers"]],
+    "Squat Smith machine": [["Quadriceps", "Fessiers"], ["Adducteurs"], ["Ischio-jambiers"]],
+    "Leg curl couché": [["Ischio-jambiers"], [], ["Mollets"]],
+    "Hip thrust barre": [["Fessiers"], [], ["Ischio-jambiers", "Adducteurs"]],
+    "Hip thrust machine": [["Fessiers"], [], ["Ischio-jambiers", "Adducteurs"]],
+    "Glute bridge": [["Fessiers"], [], ["Ischio-jambiers", "Adducteurs"]],
+    "Glute bridge unilatéral": [["Fessiers"], [], ["Ischio-jambiers", "Adducteurs"]],
+    "Kickback poulie": [["Fessiers"], [], ["Ischio-jambiers"]],
+    "Kickback jambe droite": [["Fessiers"], [], ["Ischio-jambiers"]],
+    "Kickback jambe gauche": [["Fessiers"], [], ["Ischio-jambiers"]],
+    "Abduction machine": [["Fessiers"], [], []],
+    "Adduction machine": [["Adducteurs"], [], []],
+    "Mollets debout machine": [["Mollets"], [], []],
+    "Crunch machine": [["Abdominaux"], [], []],
+    "Crunch banc décliné": [["Abdominaux"], [], []],
+    "Gainage classique": [["Abdominaux"], ["Fessiers", "Quadriceps"], []],
+    "Gainage latéral": [["Abdominaux"], [], []],
+    "Russian twist": [["Abdominaux"], [], []],
+    "Relevé de jambes au sol": [["Abdominaux"], [], []]
+  };
+  const SECONDARY = 0.5, LIGHT = 0.25; // poids d’une série en soutien (convention d’affichage)
+  const MUSCLE_ZONES = { "Pectoraux": ["pec"], "Épaules": ["sho", "shoB"], "Biceps": ["bic"], "Triceps": ["tri"], "Abdominaux": ["abs"], "Dos": ["back"], "Fessiers": ["glu"], "Quadriceps": ["qua"], "Ischio-jambiers": ["ham"], "Mollets": ["cal", "calB"], "Avant-bras": ["fore"], "Adducteurs": ["add"] };
   // silhouette de face (à gauche) et de dos (à droite), dessinée pour le côté gauche puis recopiée en miroir
   const BODY_PARTS = {
-    front: [["", "M60 4a11 12 0 1 1-.1 0z"], ["", "M55 27h10v7H55z"], ["sho", "M44 36c-10 0-16 7-16 17l13-3 8-12z"], ["pec", "M59 37l-11 2-7 13c2 9 10 12 18 9z"], ["bic", "M28 56l12-3-3 29-11-1z"], ["", "M26 84l10 1-7 34-8-2z"],
-      ["abs", "M49 66l10-2v42l-9-5z"], ["", "M41 58l6 8 2 34-8 6z"], ["", "M41 109l18 3v9l-19-4z"], ["qua", "M40 120l18 6-3 52-13-2c-4-19-5-38-2-56z"], ["cal", "M43 182l12 1-2 46-7 1c-4-16-6-33-3-48z"], ["", "M45 233h9v8H41z"]],
-    back: [["", "M60 4a11 12 0 1 1-.1 0z"], ["", "M55 27h10v7H55z"], ["shoB", "M44 36c-10 0-16 7-16 17l13-3 8-12z"], ["back", "M59 34l-10 6-8 14 6 30 12 16z"], ["tri", "M28 56l12-3-3 29-11-1z"], ["", "M26 84l10 1-7 34-8-2z"],
+    front: [["", "M60 4a11 12 0 1 1-.1 0z"], ["", "M55 27h10v7H55z"], ["sho", "M44 36c-10 0-16 7-16 17l13-3 8-12z"], ["pec", "M59 37l-11 2-7 13c2 9 10 12 18 9z"], ["bic", "M28 56l12-3-3 29-11-1z"], ["fore", "M26 84l10 1-7 34-8-2z"],
+      ["abs", "M49 66l10-2v42l-9-5z"], ["", "M41 58l6 8 2 34-8 6z"], ["", "M41 109l18 3v9l-19-4z"], ["qua", "M40 120l18 6-3 52-13-2c-4-19-5-38-2-56z"], ["add", "M58.5 127l-9-2.5 5.5 35z"], ["cal", "M43 182l12 1-2 46-7 1c-4-16-6-33-3-48z"], ["", "M45 233h9v8H41z"]],
+    back: [["", "M60 4a11 12 0 1 1-.1 0z"], ["", "M55 27h10v7H55z"], ["shoB", "M44 36c-10 0-16 7-16 17l13-3 8-12z"], ["back", "M59 34l-10 6-8 14 6 30 12 16z"], ["tri", "M28 56l12-3-3 29-11-1z"], ["fore", "M26 84l10 1-7 34-8-2z"],
       ["", "M47 88l12 16-17 3z"], ["glu", "M41 110l18-3v28c-8 5-17 1-19-5z"], ["ham", "M40 139c6 4 13 4 18 1l-4 40-12-1c-3-13-4-27-2-40z"], ["calB", "M43 184l11 1c4 12 2 24-1 45l-7 1c-5-18-7-34-3-47z"], ["", "M45 233h9v8H41z"]]
   };
-  function bodyMap(level) { // level(zone) → 0 (pas travaillé) à 1 (le plus travaillé)
+  function bodyMap(level, pick) { // level(zone) → 0 (pas travaillé) à 1 (le plus travaillé)
     const svg = svgEl("svg", { viewBox: "0 0 250 246", class: "bm", role: "img", "aria-label": "Silhouette des muscles travaillés, de face et de dos" });
     [["front", 0], ["back", 130]].forEach(([side, dx]) => {
       [false, true].forEach((mirror) => BODY_PARTS[side].forEach(([zone, d], i) => {
         if (mirror && i < 2) return; // tête et cou : une seule fois
         const v = zone ? level(zone) : 0;
-        svg.append(svgEl("path", { d, class: v > 0 ? "bm-on" : "bm-off", style: v > 0 ? "opacity:" + (0.35 + 0.65 * v).toFixed(2) : "", transform: "translate(" + (dx + (mirror ? 120 : 0)) + " 0)" + (mirror ? " scale(-1 1)" : "") }));
+        const path = svgEl("path", { d, class: v > 0 ? "bm-on" : "bm-off", style: v > 0 ? "opacity:" + (0.35 + 0.65 * v).toFixed(2) : "", transform: "translate(" + (dx + (mirror ? 120 : 0)) + " 0)" + (mirror ? " scale(-1 1)" : "") });
+        if (v > 0 && pick) path.addEventListener("click", () => pick(zone));
+        svg.append(path);
       }));
     });
     return svg;
@@ -1754,16 +1829,47 @@ details.hist[open] { border-color: rgba(var(--t2),.5); background: rgba(var(--t2
       h("div", { class: "rg-row" }, ringsEl([{ v: kc.total, goal: gKcal, cls: "c1" }, { v: exMin, goal: gEx, cls: "c2" }, { v: r.sets || 0, goal: gSets, cls: "c3" }]),
         h("div", { class: "rg-leg" }, leg("Calories", fmtInt(kc.total) + "/" + fmtInt(gKcal), "KCAL", "c1"), leg("Exercice", exMin + "/" + gEx, "MIN", "c2"), leg("Séries", (r.sets || 0) + "/" + gSets, "", "c3"))),
       h("p", { class: "muted small bl-note", text: (before.length ? "Objectifs : la moyenne de tes dernières séances. " : "Objectifs de départ, ils suivront ta moyenne. ") + "Calories estimées : " + note }))];
-    // muscles : nombre de séries par catégorie
-    const per = new Map(); (r.items || []).forEach((it) => { if (MUSCLE_ZONES[it.cat]) per.set(it.cat, (per.get(it.cat) || 0) + (it.sets || (it.log || []).length)); });
-    const top = [...per.entries()].sort((a, b) => b[1] - a[1]);
+    // muscles : séries directes (muscle principal) et séries en soutien (muscles sollicités)
+    const per = new Map();
+    const add = (m, direct, n, w, name) => { if (!MUSCLE_ZONES[m]) return; const x = per.get(m) || { d: 0, s: 0, main: [], help: [] }; if (direct) x.d += n; else x.s += n * w; (direct ? x.main : x.help).push([name, n]); per.set(m, x); };
+    let total = 0;
+    (r.items || []).forEach((it) => {
+      const n = it.sets || (it.log || []).length;
+      const k = EXO_MUSCLES[it.name] || (MUSCLE_ZONES[it.cat] ? [[it.cat], [], []] : null); // exercice ajouté à la main : sa catégorie seulement
+      if (!k) return;
+      total += n; k[0].forEach((m) => add(m, true, n, 1, it.name)); k[1].forEach((m) => add(m, false, n, SECONDARY, it.name)); k[2].forEach((m) => add(m, false, n, LIGHT, it.name));
+    });
+    const score = (x) => x.d + x.s;
+    const top = [...per.entries()].sort((a, b) => b[1].d - a[1].d || score(b[1]) - score(a[1]));
     if (top.length) {
-      const max = top[0][1], total = top.reduce((a, x) => a + x[1], 0);
-      const level = (zone) => top.reduce((m, [cat, n]) => (MUSCLE_ZONES[cat].indexOf(zone) >= 0 ? Math.max(m, n / max) : m), 0);
+      const max = Math.max(...top.map(([, x]) => score(x))), main = top[0][1], mainScore = score(main);
+      // un muscle seulement sollicité reste toujours plus pâle qu'un muscle travaillé directement
+      const level = (zone) => top.reduce((m, [cat, x]) => (MUSCLE_ZONES[cat].indexOf(zone) >= 0 ? Math.max(m, cat === top[0][0] ? 1 : (x.d ? 1 : 0.4) * Math.min(0.85, score(x) / mainScore)) : m), 0);
+      const pct = (v) => "width:" + ((100 * v) / max).toFixed(1) + "%";
+      // bulle d’info : on touche (ou on survole) un muscle pour voir les exercices qui l’ont fait travailler
+      const bubble = h("div", { class: "bm-tip", role: "status", "aria-live": "polite" });
+      const rows = new Map(); let pinned = null;
+      const block = (title, list) => (list.length ? h("div", null, h("small", { text: title }), list.map(([name, n]) => h("p", null, h("span", { text: name }), h("em", { text: plural(n, "série") })))) : null);
+      const close = () => { bubble.remove(); rows.forEach((b) => b.setAttribute("aria-expanded", "false")); };
+      const show = (cat) => {
+        const x = per.get(cat), row = rows.get(cat); close();
+        bubble.replaceChildren(...[h("b", { text: cat }), block("Exercices ciblés", x.main), block("Exercices qui ont aidé", x.help)].filter(Boolean));
+        row.after(bubble); row.setAttribute("aria-expanded", "true");
+      };
+      const toggle = (cat) => { if (pinned === cat) { pinned = null; close(); } else { pinned = cat; show(cat); } };
+      const list = h("div", { class: "bm-list" }, top.map(([cat, x]) => {
+        const b = h("button", { class: "bm-row", type: "button", "aria-expanded": "false", onclick: () => toggle(cat) },
+          h("span", { text: cat }), h("span", { class: "bm-track" }, h("i", { style: pct(x.d) }), h("i", { class: "bm-sec", style: pct(x.s) })), h("span", { class: "bm-i", "aria-hidden": "true", text: "i" }));
+        b.addEventListener("pointerenter", (ev) => { if (ev.pointerType === "mouse" && !pinned) show(cat); });
+        rows.set(cat, b); return b;
+      }));
+      list.addEventListener("pointerleave", (ev) => { if (ev.pointerType === "mouse" && !pinned) close(); });
+      const pick = (zone) => { const hit = top.find(([cat]) => MUSCLE_ZONES[cat].indexOf(zone) >= 0); if (hit) toggle(hit[0]); };
       cards.push(h("section", { class: "card bl" }, h("h3", { text: "Partie du corps la plus travaillée" }),
-        h("b", { class: "bl-big c1", text: top[0][0] }), h("p", { class: "muted small", style: "margin:2px 0 10px", text: plural(max, "série") + " sur " + total + " · " + Math.round((100 * max) / total) + " % de ta séance" }),
-        bodyMap(level), h("div", { class: "bm-cap" }, h("span", { text: "Face" }), h("span", { text: "Dos" })),
-        h("div", { class: "bm-list" }, top.map(([cat, n]) => h("div", { class: "bm-row" }, h("span", { text: cat }), h("span", { class: "bm-track" }, h("i", { style: "width:" + Math.round((100 * n) / max) + "%" })), h("b", { text: String(n) }))))));
+        h("b", { class: "bl-big c1", text: top[0][0] }), h("p", { class: "muted small", style: "margin:2px 0 10px", text: "Touche un muscle pour voir les exercices." }),
+        bodyMap(level, pick), h("div", { class: "bm-cap" }, h("span", { text: "Face" }), h("span", { text: "Dos" })),
+        list,
+        h("p", { class: "muted small", style: "margin:8px 0 0", text: "Barre vive : muscle ciblé. Barre claire : il a aidé. Estimations : la sollicitation réelle varie avec la morphologie, la technique, l’amplitude, la charge et la machine." })));
     }
     const all = before.concat([r]);
     const small = (title, val, unit, vals, cls) => h("section", { class: "card bl" }, h("h3", { text: title }), h("span", { class: "muted small", text: "Aujourd’hui" }), h("b", { class: "bl-big " + cls }, val, h("small", { text: " " + unit })), miniBars(vals, cls), h("small", { class: "muted", text: "8 dernières séances" }));
