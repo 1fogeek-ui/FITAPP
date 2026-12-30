@@ -2307,69 +2307,17 @@ details.hist[open] { border-color: rgba(var(--t2),.5); background: rgba(var(--t2
   const svgEl = (tag, attrs, text) => { const n = document.createElementNS(NS, tag); Object.entries(attrs || {}).forEach(([k, v]) => n.setAttribute(k, v)); if (text != null) n.textContent = text; return n; };
   const dshort = (ts) => new Date(ts).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
 
-  // Courbe d'évolution : trait fin ; on touche (ou on fait glisser le doigt, ou on survole à la souris) pour lire le poids et la date du point le plus proche.
+  // Graphique en barres, une par séance : on touche (ou on fait glisser le doigt, ou on survole à la souris) pour lire la valeur et la date.
   // opts.detail(q) → ligne de détail sous la date ; opts.open(q) → lien « Voir la séance ›»
-  function lineChart(pts, f, opts) {
-    opts = opts || {};
-    const W = 320, H = 190, L = 46, R = 14, T = 14, B = 30;
-    const wrap = h("div", { class: "chartbox" });
-    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Courbe d’évolution : touchez la courbe pour voir le poids et la date", style: "width:100%;height:auto;display:block;touch-action:pan-y;cursor:crosshair" });
-    const ys = pts.map((q) => q.y);
-    let min = Math.min(...ys), max = Math.max(...ys);
-    if (min === max) { min = Math.max(0, min - 1); max += 1; }
-    const pad = (max - min) * 0.12; const lo = Math.max(0, min - pad), hi = max + pad;
-    const px = (i) => (pts.length === 1 ? L + (W - L - R) / 2 : L + (i / (pts.length - 1)) * (W - L - R));
-    const py = (y) => T + (1 - (y - lo) / (hi - lo || 1)) * (H - T - B);
-    [lo, (lo + hi) / 2, hi].forEach((v) => {
-      const y = py(v);
-      svg.append(svgEl("line", { x1: L, x2: W - R, y1: y, y2: y, style: "stroke:var(--line);stroke-width:1" }));
-      svg.append(svgEl("text", { x: L - 6, y: y + 3.5, "text-anchor": "end", style: "fill:var(--muted);font-size:10px" }, f(v)));
-    });
-    const cursor = svgEl("line", { x1: 0, x2: 0, y1: T, y2: H - B, class: "cur", style: "stroke:var(--dim);stroke-width:1;opacity:0;pointer-events:none" });
-    svg.append(cursor);
-    if (pts.length > 1) svg.append(svgEl("path", { d: pts.map((q, i) => (i ? "L" : "M") + px(i).toFixed(1) + " " + py(q.y).toFixed(1)).join(" "), class: "ln", style: "fill:none;stroke:var(--accent);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round;pointer-events:none" }));
-    pts.forEach((q, i) => {
-      const c = svgEl("circle", { cx: px(i), cy: py(q.y), r: 3, class: "pt", style: "fill:var(--bg);stroke:var(--accent);stroke-width:1.5;pointer-events:none" });
-      c.append(svgEl("title", {}, dshort(q.x) + " : " + f(q.y)));
-      svg.append(c);
-    });
-    const mark = svgEl("circle", { cx: 0, cy: 0, r: 5, class: "sel", style: "fill:var(--accent);stroke:var(--bg);stroke-width:2;opacity:0;pointer-events:none" });
-    svg.append(mark);
-    svg.append(svgEl("text", { x: px(0), y: H - 8, "text-anchor": pts.length === 1 ? "middle" : "start", style: "fill:var(--muted);font-size:10px" }, dshort(pts[0].x)));
-    if (pts.length > 1) svg.append(svgEl("text", { x: px(pts.length - 1), y: H - 8, "text-anchor": "end", style: "fill:var(--muted);font-size:10px" }, dshort(pts[pts.length - 1].x)));
-    // bulle de détail
-    const tVal = h("b", { class: "ct-v" }), tDate = h("span", { class: "ct-d" }), tExtra = h("span", { class: "ct-x" });
-    const tOpen = h("button", { class: "linkbtn ct-o", type: "button" }, "Voir la séance ›");
-    const tip = h("div", { class: "ctip", role: "status", "aria-live": "polite" }, h("div", { class: "ct-r1" }, tVal, tDate), tExtra, opts.open ? tOpen : null); tip.hidden = true;
-    let cur = -1;
-    tOpen.addEventListener("click", () => { if (cur >= 0 && opts.open) opts.open(pts[cur]); });
-    function select(i) {
-      i = Math.max(0, Math.min(pts.length - 1, i)); cur = i; const q = pts[i], x = px(i);
-      cursor.setAttribute("x1", x); cursor.setAttribute("x2", x); cursor.style.opacity = "1";
-      mark.setAttribute("cx", x); mark.setAttribute("cy", py(q.y)); mark.style.opacity = "1";
-      tVal.textContent = f(q.y); tDate.textContent = dateStr(q.x); tExtra.textContent = opts.detail ? opts.detail(q) || "" : "";
-      tip.hidden = false; tip.dataset.i = String(i);
-      try { const w = wrap.getBoundingClientRect().width || 0, tw = tip.offsetWidth || 150; const cx = (x / W) * w; tip.style.left = Math.max(0, Math.min(w - tw, cx - tw / 2)).toFixed(0) + "px"; } catch (e) {}
-    }
-    const nearest = (ev) => { const r = svg.getBoundingClientRect(); const x = ((ev.clientX - r.left) / (r.width || 1)) * W; return pts.length === 1 ? 0 : Math.round(((x - L) / (W - L - R)) * (pts.length - 1)); };
-    let down = false;
-    svg.addEventListener("pointerdown", (ev) => { down = true; try { svg.setPointerCapture(ev.pointerId); } catch (e) {} select(nearest(ev)); });
-    svg.addEventListener("pointermove", (ev) => { if (down || ev.pointerType === "mouse") select(nearest(ev)); });
-    const up = () => { down = false; }; svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
-    wrap.append(svg, tip, h("p", { class: "ct-hint", text: "Touchez la courbe pour voir le poids et la date." }));
-    return wrap;
-  }
-
-  // cardio (tapis, escaliers, vélo elliptique) : barres du temps passé à chaque séance, avec le détail au toucher (durée, date, calories estimées)
   function barChart(pts, f, opts) {
     opts = opts || {};
     const W = 320, H = 190, L = 46, R = 14, T = 14, B = 30, n = pts.length;
     const wrap = h("div", { class: "chartbox" });
-    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Temps par séance : touchez une barre pour voir la durée et la date", style: "width:100%;height:auto;display:block;touch-action:pan-y;cursor:crosshair" });
+    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": opts.label || "Temps par séance : touchez une barre pour voir la durée et la date", style: "width:100%;height:auto;display:block;touch-action:pan-y;cursor:crosshair" });
     const hi = Math.max(...pts.map((q) => q.y)) * 1.15 || 1; const py = (y) => T + (1 - y / hi) * (H - T - B);
     [0, hi / 2, hi].forEach((v) => { const y = py(v); svg.append(svgEl("line", { x1: L, x2: W - R, y1: y, y2: y, style: "stroke:var(--line);stroke-width:1" }), svgEl("text", { x: L - 6, y: y + 3.5, "text-anchor": "end", style: "fill:var(--muted);font-size:10px" }, opts.axis ? opts.axis(v) : f(v))); });
     const slot = (W - L - R) / n, bw = Math.max(3, Math.min(22, slot * 0.62)), cx = (i) => L + slot * (i + 0.5);
-    const bars = pts.map((q, i) => { const r = svgEl("rect", { x: (cx(i) - bw / 2).toFixed(1), y: py(q.y).toFixed(1), width: bw.toFixed(1), height: Math.max(1, H - B - py(q.y)).toFixed(1), rx: 2, class: "bar", style: "fill:var(--accent);opacity:.55;pointer-events:none" }); svg.append(r); return r; });
+    const bars = pts.map((q, i) => { const r = svgEl("rect", { x: (cx(i) - bw / 2).toFixed(1), y: py(q.y).toFixed(1), width: bw.toFixed(1), height: Math.max(1, H - B - py(q.y)).toFixed(1), rx: 2, class: "bar", style: "fill:var(--accent);opacity:.8;pointer-events:none" }); svg.append(r); return r; });
     svg.append(svgEl("text", { x: L, y: H - 8, "text-anchor": "start", style: "fill:var(--muted);font-size:10px" }, dshort(pts[0].x)));
     if (n > 1) svg.append(svgEl("text", { x: W - R, y: H - 8, "text-anchor": "end", style: "fill:var(--muted);font-size:10px" }, dshort(pts[n - 1].x)));
     const tVal = h("b", { class: "ct-v" }), tDate = h("span", { class: "ct-d" }), tExtra = h("span", { class: "ct-x" });
@@ -2378,7 +2326,7 @@ details.hist[open] { border-color: rgba(var(--t2),.5); background: rgba(var(--t2
     let cur = -1; tOpen.addEventListener("click", () => { if (cur >= 0 && opts.open) opts.open(pts[cur]); });
     function select(i) {
       i = Math.max(0, Math.min(n - 1, i)); cur = i; const q = pts[i];
-      bars.forEach((b, k) => { b.style.opacity = k === i ? "1" : ".55"; });
+      bars.forEach((b, k) => { b.style.opacity = k === i ? "1" : ".45"; });
       tVal.textContent = f(q.y); tDate.textContent = dateStr(q.x); tExtra.textContent = opts.detail ? opts.detail(q) || "" : ""; tip.hidden = false; tip.dataset.i = String(i);
       try { const w = wrap.getBoundingClientRect().width || 0, tw = tip.offsetWidth || 150; tip.style.left = Math.max(0, Math.min(w - tw, (cx(i) / W) * w - tw / 2)).toFixed(0) + "px"; } catch (e) {}
     }
@@ -2387,7 +2335,7 @@ details.hist[open] { border-color: rgba(var(--t2),.5); background: rgba(var(--t2
     svg.addEventListener("pointerdown", (ev) => { down = true; try { svg.setPointerCapture(ev.pointerId); } catch (e) {} select(nearest(ev)); });
     svg.addEventListener("pointermove", (ev) => { if (down || ev.pointerType === "mouse") select(nearest(ev)); });
     const up = () => { down = false; }; svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
-    wrap.append(svg, tip, h("p", { class: "ct-hint", text: "Touchez une barre pour voir la durée et la date." }));
+    wrap.append(svg, tip, h("p", { class: "ct-hint", text: opts.hint || "Touchez une barre pour voir la durée et la date." }));
     return wrap;
   }
   function cardioBlock(card, ser, info) {
@@ -2768,9 +2716,11 @@ details.hist[open] { border-color: rgba(var(--t2),.5); background: rgba(var(--t2
     if (cardioEx) cardioBlock(card, ser, map.get(st.exId));
     else if (!vals.some((v) => v > 0)) card.append(h("p", { class: "muted small", text: "Pas de données pour cette mesure sur cet exercice." }));
     else {
-      // au toucher d’un point : le chemin parcouru entre la première séance et ce jour-là
+      // au toucher d’une barre : le chemin parcouru entre la première séance et ce jour-là
       const sinceStart = (q) => { const i0 = vals.findIndex((v) => v > 0), d = q.y - vals[i0]; return i0 < 0 || q.x <= ser[i0].date ? "" : " · depuis le début : " + (d > 0 ? "+" : d < 0 ? "−" : "±") + met.f(Math.abs(d)); };
-      card.append(h("div", { class: "chart" }, lineChart(ser.map((x) => { const best = x.log.reduce((m, y) => (key === "maxR" ? (y.r || 0) > (m.r || 0) : (y.w || 0) > (m.w || 0)) ? y : m, x.log[0]); return { x: x.date, y: x[key], sets: x.log.length, best }; }), (v) => met.f(v), {
+      card.append(h("div", { class: "chart" }, barChart(ser.map((x) => { const best = x.log.reduce((m, y) => (key === "maxR" ? (y.r || 0) > (m.r || 0) : (y.w || 0) > (m.w || 0)) ? y : m, x.log[0]); return { x: x.date, y: x[key], sets: x.log.length, best }; }), (v) => met.f(v), {
+        label: "Évolution par séance : touchez une barre pour voir la valeur et la date",
+        hint: "Touchez une barre pour voir la valeur et la date.",
         detail: (q) => plural(q.sets, "série") + (q.best && (q.best.w > 0 || q.best.r > 0) ? " · meilleure : " + pairText(q.best) : "") + sinceStart(q),
         open: (q) => { try { const e = document.querySelector('.exb[data-ts="' + q.x + '"]'); if (e) { e.scrollIntoView({ behavior: "smooth", block: "center" }); e.classList.add("flash"); setTimeout(() => e.classList.remove("flash"), 1700); } } catch (err) {} }
       })));
