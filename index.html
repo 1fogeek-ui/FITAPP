@@ -3197,8 +3197,9 @@ details.hist[open] { border-color: rgba(var(--t2),.5); background: rgba(var(--t2
 
   /* ---------- Flashback de l’année : bilan, histoire à deux et cap sur l’année suivante ---------- */
   const FLASH_YEAR = 2026;
-  // faissal : tout de suite (essai) ; helene : à partir du 1er janvier ; les autres profils : jamais
-  const FLASH_ACCESS = { faissal: 0, helene: new Date(FLASH_YEAR + 1, 0, 1).getTime() };
+  // faissal : tout de suite (essai) ; les autres profils : jamais
+  // helene : désactivé pour l’instant (bouton et popup). Pour réactiver, ajouter : helene: 0
+  const FLASH_ACCESS = { faissal: 0 };
   const plainName = (n) => String(n).normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
   const canFlash = (p) => { if (!p) return false; const k = plainName(p.name); return Object.prototype.hasOwnProperty.call(FLASH_ACCESS, k) && Date.now() >= FLASH_ACCESS[k]; };
   // l’histoire : les textes se modifient ici
